@@ -5,8 +5,10 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import re
 import secrets
+import threading
 import time
 from dataclasses import dataclass
 from enum import Enum
@@ -24,10 +26,14 @@ from .errors import (
 from .policy import PolicySnapshot
 
 _REAL_HARDWARE_PATTERNS = (
-    re.compile(r"^COM\d+$", re.IGNORECASE),
+    re.compile(r"^(?:\\\\\.\\)?COM\d+$", re.IGNORECASE),
     re.compile(r"^/dev/(?:tty|cu)\.", re.IGNORECASE),
-    re.compile(r"^/dev/tty(?:USB|ACM|AMA|S)\d*$", re.IGNORECASE),
-    re.compile(r"(?:^|[:/\\])(?:stlink|st-link|jlink|j-link|cmsis-dap|openocd|swd://|usb://)", re.IGNORECASE),
+    re.compile(r"^/dev/(?:tty(?:USB|ACM|AMA|S)\d*|serial/|hidraw\d*|spidev\S*|i2c-\d+)", re.IGNORECASE),
+    re.compile(
+        r"(?:^|[:/\\])(?:stlink|st-link|jlink|j-link|cmsis-dap|openocd|pyocd|daplink|blackmagic|"
+        r"swd://|usb://|ftdi://|jtag://|socketcan://|pcan://|peak://|kvaser://)",
+        re.IGNORECASE,
+    ),
 )
 
 
@@ -113,6 +119,7 @@ class ApprovalAuthority:
     def __init__(self, secret_key: bytes | None = None) -> None:
         self._secret = secret_key or secrets.token_bytes(32)
         self._consumed_nonces: set[str] = set()
+        self._lock = threading.Lock()
 
     def _sign(
         self,
@@ -150,6 +157,8 @@ class ApprovalAuthority:
         ttl_seconds: float = 300.0,
     ) -> Proposal:
         assert_not_real_hardware(target)
+        if isinstance(ttl_seconds, bool) or not math.isfinite(float(ttl_seconds)) or float(ttl_seconds) > 86400.0:
+            raise ValueError("ttl_seconds must be finite and <= 86400.0")
         return Proposal(
             proposal_id=f"prop_{secrets.token_hex(8)}",
             action=action,
@@ -196,6 +205,8 @@ class ApprovalAuthority:
         policy_revision: str,
         now: float | None = None,
     ) -> dict[str, str]:
+        if not isinstance(token_str, str) or not token_str or len(token_str) > 8192:
+            raise SecurityError(E_APPROVAL_INVALID, "Malformed or oversized approval token.")
         try:
             raw = json.loads(token_str)
         except (TypeError, json.JSONDecodeError) as exc:
@@ -215,13 +226,18 @@ class ApprovalAuthority:
         if not isinstance(raw, dict) or any(k not in raw for k in required_keys):
             raise SecurityError(E_APPROVAL_INVALID, "Approval token missing required fields.")
 
+        raw_exp = raw["expires_at"]
+        if isinstance(raw_exp, bool) or not isinstance(raw_exp, (int, float)) or not math.isfinite(float(raw_exp)):
+            raise SecurityError(E_APPROVAL_INVALID, "Approval token has invalid expires_at.")
+        expires_at = float(raw_exp)
+
         expected_sig = self._sign(
             proposal_id=str(raw["proposal_id"]),
             action=str(raw["action"]),
             target=str(raw["target"]),
             payload_sha256=str(raw["payload_sha256"]),
             policy_revision=str(raw["policy_revision"]),
-            expires_at=float(raw["expires_at"]),
+            expires_at=expires_at,
             approver=str(raw["approver"]),
             nonce=str(raw["nonce"]),
         )
@@ -229,12 +245,8 @@ class ApprovalAuthority:
             raise SecurityError(E_APPROVAL_INVALID, "Approval token signature is invalid.")
 
         current_time = time.time() if now is None else now
-        if current_time > float(raw["expires_at"]):
+        if current_time > expires_at:
             raise SecurityError(E_APPROVAL_EXPIRED, "Approval token has expired.")
-
-        nonce = str(raw["nonce"])
-        if nonce in self._consumed_nonces:
-            raise SecurityError(E_APPROVAL_REPLAYED, "Approval token was already consumed (replay denied).")
 
         payload_hash = _canonical_payload_hash(payload)
         if (
@@ -248,7 +260,12 @@ class ApprovalAuthority:
                 "Approval token binding does not match action, target, payload, or policy revision.",
             )
 
-        self._consumed_nonces.add(nonce)
+        nonce = str(raw["nonce"])
+        with self._lock:
+            if nonce in self._consumed_nonces:
+                raise SecurityError(E_APPROVAL_REPLAYED, "Approval token was already consumed (replay denied).")
+            self._consumed_nonces.add(nonce)
+
         return {
             "proposal_id": str(raw["proposal_id"]),
             "approver": str(raw["approver"]),

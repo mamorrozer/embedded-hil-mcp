@@ -76,6 +76,30 @@ async def run_smoke() -> None:
             audit_data = json.loads(audit_res.content[0].text)
             print("[6] Audit summary:", audit_data["by_decision"])
 
+            c_svd = await session.call_tool(
+                "svd_query_register",
+                {"svd_path": "svd/stm32h7_complex.svd", "peripheral": "DMA2", "register": "STREAM7.CR"},
+            )
+            print("[7] Complex SVD DMA2.STREAM7.CR:", json.loads(c_svd.content[0].text)["register"]["absolute_address"])
+
+            map_diff = await session.call_tool(
+                "diag_analyze_linker_map",
+                {"map_path": "elf/fault_demo_v1.map", "compare_map_path": "elf/fault_demo_v2.map"},
+            )
+            print("[8] Linker Map Diff regions:", json.loads(map_diff.content[0].text)["region_deltas"])
+
+            elf_diff = await session.call_tool(
+                "diag_diff_elf_symbols",
+                {"base_elf_path": "elf/fault_demo.elf", "target_elf_path": "elf/fault_demo_v2.elf"},
+            )
+            print("[9] ELF Diff summary:", json.loads(elf_diff.content[0].text)["summary"])
+
+            can_dec = await session.call_tool(
+                "hil_can_fault_decode",
+                {"capture_path": "captures/can_fault_session.jsonl"},
+            )
+            print("[10] CAN Fault summary:", json.loads(can_dec.content[0].text)["summary"])
+
 
 if __name__ == "__main__":
     asyncio.run(run_smoke())

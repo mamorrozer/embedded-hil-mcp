@@ -16,7 +16,6 @@ from embedded_hil_mcp.security import (
     E_APPROVAL_REQUIRED,
     E_DENIED,
     E_PATH,
-    E_POLICY,
     E_POLICY_STATE,
     E_REAL_HARDWARE_FORBIDDEN,
     E_REPARSE,

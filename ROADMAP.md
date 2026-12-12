@@ -1,17 +1,20 @@
 # Roadmap
 
-## v0.1 (Current — Offline & Virtual HIL Foundation)
+## v0.1 (Completed — Offline & Virtual HIL Foundation)
 - Pure-Python CMSIS-SVD parser (`derivedFrom`, bitfields, enums, reverse MMIO lookup, reset-diff decoding).
 - ARM Cortex-M HardFault decoder + pure-Python ELF/DWARF resolver + SVD `BFAR`/`MMFAR` cross-referencing.
 - FreeRTOS stack watermark, CPU%, and priority-inheritance analyzer.
 - ASCII `ENV` sensor stream assembler (`CRC-16/CCITT-FALSE`, `SequenceTracker`) and Virtual Modbus RTU 7-mode fault simulator + JSONL capture/loopback-TCP replay.
 - Default-deny `PolicyStore`, `PathGuard`, out-of-band `ApprovalAuthority`, and JSONL `AuditLog`.
 
-## v0.2 (Richer Offline Artifacts & Protocol Coverage)
-- Multi-vendor SVD pack index & register diffing between two firmware revisions.
-- Segger RTT / ITM SWO binary trace log decoding and `.map` linker memory budget diffing.
-- CANopen / CAN-FD frame decoding and fault-injection virtual bus.
+## v0.2 (Current — Complex Assets, Linker/ELF/CAN Diagnostics, Hardening & AgentHub Read-Only)
+- Vendor-grade CMSIS-SVD engine: multi-hop & forward-reference `derivedFrom`, nested `<cluster>`, `<dimArrayIndex>`, `enumeratedValues derivedFrom`, XXE/DOCTYPE blocking, and $O(\log N)$ `bisect_right` MMIO address index (`stm32h7_complex.svd` with 20+ peripherals and 400+ expanded registers).
+- GNU `.map` linker memory budget analyzer & two-revision Flash/RAM diffing (`diag_analyze_linker_map`).
+- Two-revision ELF symbol & section diffing (`diag_diff_elf_symbols`) with malformed-ELF hardening.
+- Offline CAN 2.0 / CAN-FD / CANopen (EMCY, SDO abort, NMT, Heartbeat) & SocketCAN error frame decoder (`hil_can_fault_decode`).
+- Security & protocol hardening: sliding-window rate limiter, in-flight concurrency guard, thread-safe single-use approval token consumption, `NaN`/`inf` TTL rejection, and adversarial test suite.
+- Zero-modification AgentHub read-only adapter (`--agenthub-projects`, `embedded_hil_mcp.adapters.agenthub`) and GitHub Actions CI (`ruff`, `mypy`, `pytest`, live MCP stdio smoke test).
 
-## v0.3 (AgentHub & Controlled Probe Integration)
-- Native AgentHub project registry adapter (`agenthub.panel.projects/1` read-only mapping).
+## v0.3 (Planned — Trace Decoding & Controlled Probe Sidecar)
+- Segger RTT / ITM SWO binary trace log decoding and multi-vendor SVD pack index.
 - Optional isolated probe sidecar (pyOCD/OpenOCD) strictly gated behind out-of-band human approval tokens and OS-level process isolation.

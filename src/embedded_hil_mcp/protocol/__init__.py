@@ -1,5 +1,6 @@
 """Protocol parsers, CRC-16, virtual Modbus DUT, and capture replay exports."""
 
+from .can_fault import decode_can_fault_frames, load_can_capture
 from .capture import CaptureFrame, CaptureSession, inspect_capture, replay_capture_verify
 from .crc import crc16_ccitt_false, crc16_ccitt_hex, crc16_modbus
 from .env_frame import (
@@ -47,7 +48,9 @@ __all__ = [
     "crc16_ccitt_false",
     "crc16_ccitt_hex",
     "crc16_modbus",
+    "decode_can_fault_frames",
     "inspect_capture",
+    "load_can_capture",
     "parse_frame",
     "parse_modbus_rtu_frame",
     "replay_capture_verify",

@@ -26,7 +26,7 @@ async def test_mcp_stdio_end_to_end() -> None:
 
             tools_res = await session.list_tools()
             names = {t.name for t in tools_res.tools}
-            assert len(names) == 14
+            assert len(names) == 17
             assert {
                 "hil_get_server_info",
                 "hil_get_audit_summary",
@@ -35,6 +35,8 @@ async def test_mcp_stdio_end_to_end() -> None:
                 "diag_resolve_elf_address",
                 "diag_analyze_freertos_stack",
                 "diag_parse_sensor_stream",
+                "diag_analyze_linker_map",
+                "diag_diff_elf_symbols",
                 "svd_list_peripherals",
                 "svd_query_register",
                 "svd_lookup_address",
@@ -42,6 +44,7 @@ async def test_mcp_stdio_end_to_end() -> None:
                 "hil_modbus_fault_sim",
                 "hil_capture_inspect",
                 "hil_capture_replay_verify",
+                "hil_can_fault_decode",
             } == names
 
             # 1. Server info
@@ -111,8 +114,44 @@ async def test_mcp_stdio_end_to_end() -> None:
             deny_path_data = json.loads(deny_path.content[0].text)
             assert deny_path_data["error"]["code"] == "E_PATH"
 
-            # 7. Audit summary reflects both allow and deny
+            # 7. Complex SVD, Linker Map Diff, ELF Symbol Diff, CAN Fault Decode
+            c_svd_res = await session.call_tool(
+                "svd_query_register",
+                {
+                    "svd_path": "svd/stm32h7_complex.svd",
+                    "peripheral": "FDCAN2",
+                    "register": "BANK2.FILTER3.MASK",
+                },
+            )
+            assert c_svd_res.isError is False
+            assert json.loads(c_svd_res.content[0].text)["register"]["absolute_address"] == "0x4000A55C"
+
+            map_res = await session.call_tool(
+                "diag_analyze_linker_map",
+                {"map_path": "elf/fault_demo_v1.map", "compare_map_path": "elf/fault_demo_v2.map"},
+            )
+            assert map_res.isError is False
+            map_data = json.loads(map_res.content[0].text)
+            assert map_data["mode"] == "diff"
+
+            elf_diff_res = await session.call_tool(
+                "diag_diff_elf_symbols",
+                {"base_elf_path": "elf/fault_demo.elf", "target_elf_path": "elf/fault_demo_v2.elf"},
+            )
+            assert elf_diff_res.isError is False
+            elf_diff_data = json.loads(elf_diff_res.content[0].text)
+            assert elf_diff_data["summary"]["flash_delta_bytes"] > 0
+
+            can_res = await session.call_tool(
+                "hil_can_fault_decode",
+                {"capture_path": "captures/can_fault_session.jsonl"},
+            )
+            assert can_res.isError is False
+            can_data = json.loads(can_res.content[0].text)
+            assert can_data["summary"]["bus_off_detected"] is True
+
+            # 8. Audit summary reflects both allow and deny
             audit_res = await session.call_tool("hil_get_audit_summary", {})
             audit_data = json.loads(audit_res.content[0].text)
-            assert audit_data["by_decision"]["allow"] >= 4
+            assert audit_data["by_decision"]["allow"] >= 8
             assert audit_data["by_decision"]["deny"] >= 2

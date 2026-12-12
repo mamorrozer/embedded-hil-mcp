@@ -4,14 +4,19 @@ from __future__ import annotations
 
 import os
 import shutil
+import struct
 import subprocess
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
+from elftools.common.exceptions import ELFError
 from elftools.elf.constants import P_FLAGS, SH_FLAGS
 from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
+
+from ..security.errors import E_ARGUMENT, SecurityError
 
 
 @dataclass(frozen=True)
@@ -134,9 +139,23 @@ def _find_symbol(symbols: list[ElfSymbol], addr: int) -> dict[str, Any] | None:
     return None
 
 
+@contextmanager
+def _open_elf(elf_path: Path) -> Iterator[ELFFile]:
+    try:
+        with open(elf_path, "rb") as fh:
+            magic = fh.read(4)
+            if magic != b"\x7fELF":
+                raise SecurityError(E_ARGUMENT, f"Invalid or malformed ELF file {elf_path.name}: missing ELF magic.")
+            fh.seek(0)
+            yield ELFFile(fh)
+    except SecurityError:
+        raise
+    except (ELFError, OSError, EOFError, ValueError, KeyError, OverflowError, struct.error) as exc:
+        raise SecurityError(E_ARGUMENT, f"Invalid or malformed ELF file {elf_path.name}: {exc}") from exc
+
+
 def inspect_elf_summary(elf_path: Path) -> dict[str, Any]:
-    with open(elf_path, "rb") as fh:
-        elffile = ELFFile(fh)
+    with _open_elf(elf_path) as elffile:
         machine = elffile["e_machine"]
         entry = int(elffile["e_entry"])
         sections: list[dict[str, Any]] = []
@@ -179,8 +198,7 @@ def resolve_elf_address(
     use_addr2line_fallback: bool = False,
 ) -> dict[str, Any]:
     """Resolve an address against ELF sections, symtab, and DWARF line info."""
-    with open(elf_path, "rb") as fh:
-        elffile = ELFFile(fh)
+    with _open_elf(elf_path) as elffile:
         is_arm = "ARM" in str(elffile["e_machine"]).upper()
         norm_addr = _normalize_arm_addr(address, is_arm)
 
@@ -238,3 +256,144 @@ def resolve_elf_address(
             result["addr2line_fallback"] = a2l
 
     return result
+
+
+def _collect_symbol_map(elf_path: Path, symbol_type: str) -> dict[tuple[str, str], dict[str, Any]]:
+    allowed = {
+        "all": {"STT_FUNC", "STT_OBJECT"},
+        "func": {"STT_FUNC"},
+        "object": {"STT_OBJECT"},
+    }[symbol_type]
+
+    with _open_elf(elf_path) as elffile:
+        is_arm = "ARM" in str(elffile["e_machine"]).upper()
+        sym_map: dict[tuple[str, str], dict[str, Any]] = {}
+        for section in elffile.iter_sections():
+            if not isinstance(section, SymbolTableSection):
+                continue
+            for sym in section.iter_symbols():
+                name = sym.name
+                if not name or name.startswith("$"):
+                    continue
+                st_type = sym["st_info"]["type"]
+                if st_type not in allowed:
+                    continue
+                val = int(sym["st_value"])
+                size = int(sym["st_size"])
+                if val == 0 and size == 0:
+                    continue
+                norm_val = _normalize_arm_addr(val, is_arm) if st_type == "STT_FUNC" else val
+                key = (name, st_type)
+                if key not in sym_map:
+                    sym_map[key] = {"name": name, "type": st_type, "address": norm_val, "size": size}
+                else:
+                    # Aggregate duplicate local symbols if any, keeping largest/first
+                    sym_map[key]["size"] += size
+        return sym_map
+
+
+def diff_elf_symbols(
+    base_elf_path: Path,
+    target_elf_path: Path,
+    *,
+    top_n: int = 25,
+    symbol_type: str = "all",
+) -> dict[str, Any]:
+    """Compare two ELF binaries for section deltas and symbol additions/removals/resizes."""
+    if symbol_type not in ("all", "func", "object"):
+        raise SecurityError(E_ARGUMENT, "symbol_type must be 'all', 'func', or 'object'.")
+    if top_n < 1 or top_n > 200:
+        raise SecurityError(E_ARGUMENT, "top_n must be between 1 and 200.")
+
+    base_summary = inspect_elf_summary(base_elf_path)
+    target_summary = inspect_elf_summary(target_elf_path)
+
+    base_secs = {s["name"]: s for s in base_summary["sections"]}
+    target_secs = {s["name"]: s for s in target_summary["sections"]}
+    section_deltas: list[dict[str, Any]] = []
+    for sname in sorted(set(base_secs) | set(target_secs)):
+        bs = base_secs.get(sname)
+        ts = target_secs.get(sname)
+        b_size = bs["size"] if bs else 0
+        t_size = ts["size"] if ts else 0
+        section_deltas.append(
+            {
+                "section": sname,
+                "base_size": b_size,
+                "target_size": t_size,
+                "delta_bytes": t_size - b_size,
+                "base_addr": bs["address"] if bs else None,
+                "target_addr": ts["address"] if ts else None,
+            }
+        )
+    section_deltas.sort(key=lambda d: (-abs(d["delta_bytes"]), d["section"]))
+
+    base_syms = _collect_symbol_map(base_elf_path, symbol_type)
+    target_syms = _collect_symbol_map(target_elf_path, symbol_type)
+
+    added_keys = sorted(set(target_syms) - set(base_syms), key=lambda k: (-target_syms[k]["size"], k[0]))
+    removed_keys = sorted(set(base_syms) - set(target_syms), key=lambda k: (-base_syms[k]["size"], k[0]))
+
+    added = [
+        {
+            "name": target_syms[k]["name"],
+            "type": target_syms[k]["type"],
+            "address": f"0x{target_syms[k]['address']:08X}",
+            "size": target_syms[k]["size"],
+        }
+        for k in added_keys
+    ]
+    removed = [
+        {
+            "name": base_syms[k]["name"],
+            "type": base_syms[k]["type"],
+            "address": f"0x{base_syms[k]['address']:08X}",
+            "size": base_syms[k]["size"],
+        }
+        for k in removed_keys
+    ]
+
+    resized: list[dict[str, Any]] = []
+    moved_count = 0
+    unchanged_count = 0
+    for k in sorted(set(base_syms) & set(target_syms)):
+        b = base_syms[k]
+        t = target_syms[k]
+        delta = t["size"] - b["size"]
+        if delta != 0:
+            resized.append(
+                {
+                    "name": b["name"],
+                    "type": b["type"],
+                    "base_size": b["size"],
+                    "target_size": t["size"],
+                    "delta_bytes": delta,
+                    "base_address": f"0x{b['address']:08X}",
+                    "target_address": f"0x{t['address']:08X}",
+                }
+            )
+        elif b["address"] != t["address"]:
+            moved_count += 1
+        else:
+            unchanged_count += 1
+
+    resized.sort(key=lambda d: (-abs(d["delta_bytes"]), d["name"]))
+
+    return {
+        "base_elf": os.path.basename(base_elf_path),
+        "target_elf": os.path.basename(target_elf_path),
+        "symbol_type_filter": symbol_type,
+        "summary": {
+            "added_count": len(added),
+            "removed_count": len(removed),
+            "resized_count": len(resized),
+            "moved_count": moved_count,
+            "unchanged_count": unchanged_count,
+            "flash_delta_bytes": target_summary["flash_alloc_bytes"] - base_summary["flash_alloc_bytes"],
+            "ram_delta_bytes": target_summary["ram_alloc_bytes"] - base_summary["ram_alloc_bytes"],
+        },
+        "section_deltas": section_deltas[:top_n],
+        "added": added[:top_n],
+        "removed": removed[:top_n],
+        "resized": resized[:top_n],
+    }

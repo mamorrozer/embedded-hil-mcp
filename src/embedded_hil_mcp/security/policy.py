@@ -18,12 +18,16 @@ DEFAULT_LIMITS = {
     "max_file_bytes": 16 * 1024 * 1024,
     "max_response_bytes": 512 * 1024,
     "max_sim_requests": 64,
+    "max_calls_per_minute": 300,
+    "max_concurrent_calls": 16,
 }
 
 HARD_LIMITS = {
     "max_file_bytes": 64 * 1024 * 1024,
     "max_response_bytes": 2 * 1024 * 1024,
     "max_sim_requests": 256,
+    "max_calls_per_minute": 1000,
+    "max_concurrent_calls": 64,
 }
 
 
@@ -32,6 +36,8 @@ class PolicyLimits:
     max_file_bytes: int = DEFAULT_LIMITS["max_file_bytes"]
     max_response_bytes: int = DEFAULT_LIMITS["max_response_bytes"]
     max_sim_requests: int = DEFAULT_LIMITS["max_sim_requests"]
+    max_calls_per_minute: int = DEFAULT_LIMITS["max_calls_per_minute"]
+    max_concurrent_calls: int = DEFAULT_LIMITS["max_concurrent_calls"]
 
 
 @dataclass(frozen=True)
@@ -108,14 +114,18 @@ class PolicyStore:
         config_path: Path | None = None,
         workspaces: Sequence[str | Path] = (),
         audit_path: Path | None = None,
+        agenthub_projects_path: Path | None = None,
     ) -> None:
         self.config_path = Path(config_path) if config_path else None
         self.workspaces = [str(w) for w in workspaces]
         self.audit_path = Path(audit_path) if audit_path else None
+        self.agenthub_projects_path = Path(agenthub_projects_path) if agenthub_projects_path else None
 
     def snapshot(self) -> PolicySnapshot:
         if self.config_path is not None:
             return self._load_from_file(self.config_path)
+        if self.agenthub_projects_path is not None:
+            return self._load_from_agenthub(self.agenthub_projects_path)
         if self.workspaces:
             return self._build_from_workspaces(self.workspaces)
         return _empty_snapshot()
@@ -261,5 +271,63 @@ class PolicyStore:
             real_hardware_allowed=False,
             roots=tuple(roots),
             limits=limits,
+            root_errors=tuple(root_errors),
+        )
+
+    def _load_from_agenthub(self, path: Path) -> PolicySnapshot:
+        from ..adapters.agenthub import build_policy_from_agenthub, load_agenthub_projects
+
+        try:
+            raw_bytes = path.read_bytes()
+        except FileNotFoundError:
+            return _empty_snapshot()
+        except OSError as exc:
+            return _empty_snapshot(
+                revision="unreadable",
+                exists=True,
+                fail_closed=True,
+                error={"code": E_POLICY, "message": f"AgentHub projects file unreadable: {exc}"},
+            )
+
+        rev = f"ah-{_short_hash(raw_bytes)}"
+        try:
+            data = load_agenthub_projects(path)
+            built = build_policy_from_agenthub(data)
+        except SecurityError as exc:
+            return _empty_snapshot(
+                revision=rev,
+                exists=True,
+                fail_closed=True,
+                error=exc.to_dict(),
+            )
+
+        pol = built["policy"]
+        roots: list[AuthorizedRoot] = []
+        root_errors: list[dict[str, str]] = []
+        for idx, item in enumerate(pol.get("roots", [])):
+            try:
+                roots.append(validate_root(item["path"], alias=item["alias"]))
+            except SecurityError as exc:
+                root_errors.append({"index": str(idx), "code": exc.code, "message": exc.message})
+
+        for label, spath in (("agenthub projects", path), ("audit log", self.audit_path)):
+            conflict = _check_state_path_conflict(roots, spath, label)
+            if conflict:
+                return _empty_snapshot(
+                    revision=rev,
+                    exists=True,
+                    fail_closed=True,
+                    error={"code": E_POLICY_STATE, "message": conflict},
+                )
+
+        return PolicySnapshot(
+            revision=rev,
+            exists=True,
+            fail_closed=False,
+            error=None,
+            mode="read_only",
+            real_hardware_allowed=False,
+            roots=tuple(roots),
+            limits=PolicyLimits(),
             root_errors=tuple(root_errors),
         )

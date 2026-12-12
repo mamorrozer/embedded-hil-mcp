@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-import struct
 from pathlib import Path
 
 from embedded_hil_mcp.protocol import (
     FaultPlan,
     FrameFreshness,
-    LineAssembler,
-    SequenceTracker,
     analyze_env_stream,
     build_frame,
     crc16_ccitt_false,

@@ -11,6 +11,8 @@
   "limits": {
     "max_file_bytes": 16777216,
     "max_response_bytes": 524288,
-    "max_sim_requests": 64
+    "max_sim_requests": 64,
+    "max_calls_per_minute": 300,
+    "max_concurrent_calls": 16
   }
 }

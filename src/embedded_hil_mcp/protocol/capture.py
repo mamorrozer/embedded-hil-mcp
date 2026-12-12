@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..security.errors import E_ARGUMENT, SecurityError
 from .modbus_dut import parse_modbus_rtu_frame
 
 
@@ -31,10 +32,21 @@ class CaptureFrame:
 
     @staticmethod
     def from_json(d: dict[str, Any]) -> CaptureFrame:
+        if not isinstance(d, dict):
+            raise SecurityError(E_ARGUMENT, "Capture frame entry must be a JSON object.")
+        try:
+            t_val = float(d["t"])
+            dir_val = str(d["dir"])
+            hex_str = str(d["hex"])
+            if not hex_str:
+                raise ValueError("empty hex payload")
+            payload = bytes.fromhex(hex_str)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise SecurityError(E_ARGUMENT, f"Malformed capture frame: {exc}") from exc
         return CaptureFrame(
-            t=float(d["t"]),
-            direction=str(d["dir"]),
-            payload=bytes.fromhex(str(d["hex"])),
+            t=t_val,
+            direction=dir_val,
+            payload=payload,
             peer=str(d.get("peer", "")),
         )
 
@@ -54,11 +66,22 @@ class CaptureSession:
     @staticmethod
     def load(path: Path) -> CaptureSession:
         frames: list[CaptureFrame] = []
-        with open(path, "r", encoding="utf-8") as fh:
-            for line in fh:
-                line = line.strip()
-                if line:
-                    frames.append(CaptureFrame.from_json(json.loads(line)))
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                for lineno, raw_line in enumerate(fh, start=1):
+                    line = raw_line.strip()
+                    if not line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise SecurityError(
+                            E_ARGUMENT,
+                            f"Malformed JSONL in capture {path.name} at line {lineno}: {exc}",
+                        ) from exc
+                    frames.append(CaptureFrame.from_json(obj))
+        except (OSError, UnicodeDecodeError) as exc:
+            raise SecurityError(E_ARGUMENT, f"Malformed or unreadable capture {path.name}: {exc}") from exc
         return CaptureSession(frames)
 
 

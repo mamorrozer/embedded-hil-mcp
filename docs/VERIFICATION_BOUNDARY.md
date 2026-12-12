@@ -1,11 +1,13 @@
 # Verification Boundary
 
-All automated tests and smoke checks in `embedded-hil-mcp` v0.1 are **offline and virtualized** by design:
+All automated tests and smoke checks in `embedded-hil-mcp` v0.2 are **offline and virtualized** by design:
 
-- **ELF & DWARF**: Verified against `fixtures/elf/fault_demo.elf`, compiled with `arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -O0 -g3`.
-- **CMSIS-SVD**: Verified against `fixtures/svd/stm32f407_mini.svd` (derived from STM32F407 RM0090 register layouts).
+- **ELF & DWARF & ELF Diff**: Verified against `fixtures/elf/fault_demo.elf` and `fixtures/elf/fault_demo_v2.elf`, compiled with `arm-none-eabi-gcc -mcpu=cortex-m4 -mthumb -O0 -g3`.
+- **GNU `.map` Linker Budgets**: Verified against `fixtures/elf/fault_demo_v1.map`, `fixtures/elf/fault_demo_v2.map`, and synthetic LMA+VMA overflow maps.
+- **CMSIS-SVD**: Verified against `fixtures/svd/stm32f407_mini.svd` and `fixtures/svd/stm32h7_complex.svd` (20+ peripherals, 400+ expanded registers, nested clusters, multi-hop/forward `derivedFrom`).
 - **HardFault & FreeRTOS**: Verified against synthetic dumps (`fixtures/dumps/`) matching `hardfault.c` and `stack_monitor.c` formats.
+- **CAN / CAN-FD / CANopen**: Verified against `fixtures/captures/can_fault_session.jsonl` and `candump` text logs (offline frame decoding; no SocketCAN kernel interface opened).
 - **Modbus HIL & Capture Replay**: Verified in-memory and over ephemeral `127.0.0.1:0` loopback TCP sockets (`tests/test_protocol_and_hil.py`).
-- **MCP E2E**: Verified over real stdio JSON-RPC between `mcp.client.stdio.stdio_client` and `python -m embedded_hil_mcp` (`tests/test_mcp_e2e.py`, `examples/mcp_smoke_client.py`).
+- **Security, Rate Limiting & AgentHub**: Verified via unit tests, adversarial boundary/concurrency tests, and real stdio E2E (`tests/test_adversarial_security.py`, `tests/test_agenthub_adapter.py`, `tests/test_mcp_e2e.py`).
 
-**Not verified in v0.1**: Physical STM32/ARM development boards, SWD/JTAG debug probes, or physical UART/RS-485 serial ports.
+**Not verified in v0.2**: Physical STM32/ARM development boards, SWD/JTAG debug probes, physical UART/RS-485 serial ports, or live CAN transceivers.

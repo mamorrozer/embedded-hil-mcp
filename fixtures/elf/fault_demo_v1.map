@@ -1,0 +1,135 @@
+
+Discarded input sections
+
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+FLASH            0x08000000         0x00010000         xr
+SRAM             0x20000000         0x00020000         xrw
+*default*        0x00000000         0xffffffff
+
+Linker script and memory map
+
+LOAD C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                0x20020000                        _estack = (ORIGIN (SRAM) + LENGTH (SRAM))
+
+.isr_vector     0x08000000       0x10
+                0x08000000                        . = ALIGN (0x4)
+ *(.isr_vector)
+ .isr_vector    0x08000000       0x10 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                0x08000000                vector_table
+                0x08000010                        . = ALIGN (0x4)
+
+.text           0x08000010       0xac
+                0x08000010                        . = ALIGN (0x4)
+ *(.text*)
+ .text          0x08000010        0x0 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .text.trigger_div_by_zero
+                0x08000010       0x24 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                0x08000010                trigger_div_by_zero
+ .text.read_unclocked_usart
+                0x08000034       0x1c C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                0x08000034                read_unclocked_usart
+ .text.invoke_bad_callback
+                0x08000050       0x1c C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                0x08000050                invoke_bad_callback
+ .text.main     0x0800006c       0x3c C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                0x0800006c                main
+ .text.Reset_Handler
+                0x080000a8        0xc C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                0x080000a8                Reset_Handler
+ .text.Default_Handler
+                0x080000b4        0x8 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                0x080000b4                Default_Handler
+ *(.rodata*)
+                0x080000bc                        . = ALIGN (0x4)
+
+.glue_7         0x080000bc        0x0
+ .glue_7        0x080000bc        0x0 linker stubs
+
+.glue_7t        0x080000bc        0x0
+ .glue_7t       0x080000bc        0x0 linker stubs
+
+.vfp11_veneer   0x080000bc        0x0
+ .vfp11_veneer  0x080000bc        0x0 linker stubs
+
+.v4_bx          0x080000bc        0x0
+ .v4_bx         0x080000bc        0x0 linker stubs
+
+.iplt           0x080000bc        0x0
+ .iplt          0x080000bc        0x0 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+
+.rel.dyn        0x080000bc        0x0
+ .rel.iplt      0x080000bc        0x0 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+
+.data           0x20000000        0x0 load address 0x080000bc
+                0x20000000                        . = ALIGN (0x4)
+ *(.data*)
+ .data          0x20000000        0x0 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                0x20000000                        . = ALIGN (0x4)
+
+.igot.plt       0x20000000        0x0 load address 0x080000bc
+ .igot.plt      0x20000000        0x0 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+
+.bss            0x20000000        0x4 load address 0x080000bc
+                0x20000000                        . = ALIGN (0x4)
+ *(.bss*)
+ .bss           0x20000000        0x0 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .bss.g_last_result
+                0x20000000        0x4 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                0x20000000                g_last_result
+                0x20000004                        . = ALIGN (0x4)
+OUTPUT(fixtures/elf/_tmp_v1.elf elf32-littlearm)
+LOAD linker stubs
+
+.debug_info     0x00000000      0x1d7
+ .debug_info    0x00000000      0x1d7 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+
+.debug_abbrev   0x00000000      0x168
+ .debug_abbrev  0x00000000      0x168 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+
+.debug_aranges  0x00000000       0x48
+ .debug_aranges
+                0x00000000       0x48 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+
+.debug_rnglists
+                0x00000000       0x31
+ .debug_rnglists
+                0x00000000       0x31 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+
+.debug_macro    0x00000000      0xf6a
+ .debug_macro   0x00000000       0x63 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .debug_macro   0x00000063      0xaba C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .debug_macro   0x00000b1d       0x22 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .debug_macro   0x00000b3f       0x8e C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .debug_macro   0x00000bcd       0x51 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .debug_macro   0x00000c1e      0x103 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .debug_macro   0x00000d21       0x6a C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+ .debug_macro   0x00000d8b      0x1df C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+
+.debug_line     0x00000000      0x323
+ .debug_line    0x00000000      0x323 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+
+.debug_str      0x00000000     0x3c41
+ .debug_str     0x00000000     0x3c41 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                               0x3da5 (size before relaxing)
+
+.comment        0x00000000       0x43
+ .comment       0x00000000       0x43 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+                                 0x44 (size before relaxing)
+
+.ARM.attributes
+                0x00000000       0x2e
+ .ARM.attributes
+                0x00000000       0x2e C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o
+
+.debug_frame    0x00000000       0xd4
+ .debug_frame   0x00000000       0xd4 C:\Users\Song\AppData\Local\Temp\ccoFuWSl.o

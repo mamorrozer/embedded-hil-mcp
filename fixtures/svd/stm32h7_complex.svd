@@ -1,0 +1,434 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device schemaVersion="1.3" xmlns:xs="http://www.w3.org/2001/XMLSchema-instance">
+  <vendor>STMicroelectronics</vendor>
+  <name>STM32H743_COMPLEX</name>
+  <version>2.0</version>
+  <description>Vendor-grade complex STM32H7 CMSIS-SVD fixture with multi-hop derivedFrom, forward references, nested clusters, dimArrayIndex, and 400+ expanded registers.</description>
+  <cpu>
+    <name>CM7</name>
+    <revision>r1p1</revision>
+    <endian>little</endian>
+    <mpuPresent>true</mpuPresent>
+    <fpuPresent>true</fpuPresent>
+    <nvicPrioBits>4</nvicPrioBits>
+    <vendorSystickConfig>false</vendorSystickConfig>
+  </cpu>
+  <addressUnitBits>8</addressUnitBits>
+  <width>32</width>
+  <size>0x20</size>
+  <resetValue>0x00000000</resetValue>
+  <resetMask>0xFFFFFFFF</resetMask>
+  <peripherals>
+    <peripheral>
+      <name>RCC</name>
+      <description>Reset and clock control</description>
+      <groupName>RCC</groupName>
+      <baseAddress>0x58024400</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x400</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register>
+          <name>CR</name>
+          <description>Clock control register</description>
+          <addressOffset>0x00</addressOffset>
+          <resetValue>0x00000037</resetValue>
+          <fields>
+            <field><name>HSION</name><description>Internal high-speed clock enable</description><bitOffset>0</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>HSIRDY</name><description>HSI clock ready flag</description><bitOffset>2</bitOffset><bitWidth>1</bitWidth><access>read-only</access></field>
+            <field><name>HSEON</name><description>HSE clock enable</description><bitOffset>16</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>HSERDY</name><description>HSE clock ready flag</description><bitOffset>17</bitOffset><bitWidth>1</bitWidth><access>read-only</access></field>
+            <field><name>PLL1ON</name><description>PLL1 enable</description><bitOffset>24</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>PLL1RDY</name><description>PLL1 ready flag</description><bitOffset>25</bitOffset><bitWidth>1</bitWidth><access>read-only</access></field>
+          </fields>
+        </register>
+        <register>
+          <name>AHB1ENR</name>
+          <description>AHB1 clock enable register</description>
+          <addressOffset>0xD8</addressOffset>
+          <fields>
+            <field><name>DMA1EN</name><description>DMA1 clock enable</description><bitOffset>0</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>DMA2EN</name><description>DMA2 clock enable</description><bitOffset>1</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>ADC12EN</name><description>ADC1/2 clock enable</description><bitOffset>5</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>ETH1MACEN</name><description>Ethernet MAC clock enable</description><bitOffset>15</bitOffset><bitWidth>1</bitWidth></field>
+          </fields>
+        </register>
+        <register>
+          <name>AHB4ENR</name>
+          <description>AHB4 peripheral clock enable register</description>
+          <addressOffset>0xE0</addressOffset>
+          <fields>
+            <field><name>GPIOAEN</name><description>GPIOA clock enable</description><bitOffset>0</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>GPIOBEN</name><description>GPIOB clock enable</description><bitOffset>1</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>GPIOCEN</name><description>GPIOC clock enable</description><bitOffset>2</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>GPIODEN</name><description>GPIOD clock enable</description><bitOffset>3</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>GPIOEEN</name><description>GPIOE clock enable</description><bitOffset>4</bitOffset><bitWidth>1</bitWidth></field>
+          </fields>
+        </register>
+        <register>
+          <name>APB1LENR</name>
+          <description>APB1L peripheral clock enable</description>
+          <addressOffset>0xE8</addressOffset>
+          <fields>
+            <field><name>TIM2EN</name><description>TIM2 clock enable</description><bitOffset>0</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>TIM3EN</name><description>TIM3 clock enable</description><bitOffset>1</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>USART2EN</name><description>USART2 clock enable</description><bitOffset>17</bitOffset><bitWidth>1</bitWidth></field>
+          </fields>
+        </register>
+        <register>
+          <name>APB1HENR</name>
+          <description>APB1H peripheral clock enable</description>
+          <addressOffset>0xEC</addressOffset>
+          <fields>
+            <field><name>FDCANEN</name><description>FDCAN peripheral clocks enable</description><bitOffset>8</bitOffset><bitWidth>1</bitWidth></field>
+          </fields>
+        </register>
+        <register>
+          <name>APB2ENR</name>
+          <description>APB2 peripheral clock enable</description>
+          <addressOffset>0xF0</addressOffset>
+          <fields>
+            <field><name>TIM1EN</name><description>TIM1 clock enable</description><bitOffset>0</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>USART1EN</name><description>USART1 clock enable</description><bitOffset>4</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>SPI1EN</name><description>SPI1 clock enable</description><bitOffset>12</bitOffset><bitWidth>1</bitWidth></field>
+          </fields>
+        </register>
+      </registers>
+    </peripheral>
+
+    <peripheral>
+      <name>GPIOA</name>
+      <description>General-purpose I/Os</description>
+      <groupName>GPIO</groupName>
+      <baseAddress>0x58020000</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x400</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register>
+          <name>MODER</name>
+          <description>GPIO port mode register</description>
+          <addressOffset>0x00</addressOffset>
+          <resetValue>0xABFFFFFF</resetValue>
+          <fields>
+            <field>
+              <name>MODER0</name>
+              <description>Port x configuration bits (y=0)</description>
+              <bitRange>[1:0]</bitRange>
+              <enumeratedValues>
+                <name>GPIO_MODE_ENUM</name>
+                <enumeratedValue><name>Input</name><value>0</value></enumeratedValue>
+                <enumeratedValue><name>Output</name><value>1</value></enumeratedValue>
+                <enumeratedValue><name>Alternate</name><value>2</value></enumeratedValue>
+                <enumeratedValue><name>Analog</name><value>3</value></enumeratedValue>
+              </enumeratedValues>
+            </field>
+            <field>
+              <name>MODER1</name>
+              <description>Port x configuration bits (y=1)</description>
+              <bitRange>[3:2]</bitRange>
+              <enumeratedValues derivedFrom="GPIO_MODE_ENUM"/>
+            </field>
+            <field>
+              <name>MODER2</name>
+              <description>Port x configuration bits (y=2)</description>
+              <bitRange>[5:4]</bitRange>
+              <enumeratedValues derivedFrom="GPIO_MODE_ENUM"/>
+            </field>
+            <field>
+              <name>MODER3</name>
+              <description>Port x configuration bits (y=3)</description>
+              <bitRange>[7:6]</bitRange>
+              <enumeratedValues derivedFrom="GPIO_MODE_ENUM"/>
+            </field>
+          </fields>
+        </register>
+        <register><name>OTYPER</name><description>GPIO output type register</description><addressOffset>0x04</addressOffset></register>
+        <register><name>OSPEEDR</name><description>GPIO output speed register</description><addressOffset>0x08</addressOffset></register>
+        <register><name>PUPDR</name><description>GPIO pull-up/pull-down register</description><addressOffset>0x0C</addressOffset></register>
+        <register><name>IDR</name><description>GPIO input data register</description><addressOffset>0x10</addressOffset><access>read-only</access></register>
+        <register><name>ODR</name><description>GPIO output data register</description><addressOffset>0x14</addressOffset></register>
+        <register><name>BSRR</name><description>GPIO bit set/reset register</description><addressOffset>0x18</addressOffset><access>write-only</access></register>
+        <register><name>AFR%s</name><description>GPIO alternate function register</description><dim>2</dim><dimIncrement>4</dimIncrement><dimIndex>L,H</dimIndex><addressOffset>0x20</addressOffset></register>
+      </registers>
+    </peripheral>
+
+    <peripheral derivedFrom="GPIOA"><name>GPIOB</name><description>General-purpose I/Os port B</description><baseAddress>0x58020400</baseAddress></peripheral>
+    <peripheral derivedFrom="GPIOB"><name>GPIOC</name><description>General-purpose I/Os port C</description><baseAddress>0x58020800</baseAddress></peripheral>
+    <peripheral derivedFrom="GPIOC"><name>GPIOD</name><description>General-purpose I/Os port D</description><baseAddress>0x58020C00</baseAddress></peripheral>
+    <peripheral derivedFrom="GPIOD">
+      <name>GPIOE</name>
+      <description>General-purpose I/Os port E with LCKR override</description>
+      <baseAddress>0x58021000</baseAddress>
+      <registers>
+        <register>
+          <name>LCKR</name>
+          <description>GPIO port configuration lock register</description>
+          <addressOffset>0x1C</addressOffset>
+          <fields>
+            <field><name>LCK0</name><description>Port lock bit 0</description><bitOffset>0</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>LCKK</name><description>Lock key</description><bitOffset>16</bitOffset><bitWidth>1</bitWidth></field>
+          </fields>
+        </register>
+      </registers>
+    </peripheral>
+
+    <peripheral>
+      <name>DMA1</name>
+      <description>DMA controller 1</description>
+      <groupName>DMA</groupName>
+      <baseAddress>0x40020000</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x400</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register><name>LISR</name><description>Low interrupt status register</description><addressOffset>0x00</addressOffset><access>read-only</access></register>
+        <register><name>HISR</name><description>High interrupt status register</description><addressOffset>0x04</addressOffset><access>read-only</access></register>
+        <register><name>LIFCR</name><description>Low interrupt flag clear register</description><addressOffset>0x08</addressOffset><access>write-only</access></register>
+        <register><name>HIFCR</name><description>High interrupt flag clear register</description><addressOffset>0x0C</addressOffset><access>write-only</access></register>
+        <cluster>
+          <name>STREAM%s</name>
+          <description>DMA stream configuration cluster</description>
+          <dim>8</dim>
+          <dimIncrement>0x18</dimIncrement>
+          <dimIndex>0-7</dimIndex>
+          <dimArrayIndex>
+            <enumeratedValue><name>0</name><value>0</value></enumeratedValue>
+            <enumeratedValue><name>1</name><value>1</value></enumeratedValue>
+            <enumeratedValue><name>2</name><value>2</value></enumeratedValue>
+            <enumeratedValue><name>3</name><value>3</value></enumeratedValue>
+            <enumeratedValue><name>4</name><value>4</value></enumeratedValue>
+            <enumeratedValue><name>5</name><value>5</value></enumeratedValue>
+            <enumeratedValue><name>6</name><value>6</value></enumeratedValue>
+            <enumeratedValue><name>7</name><value>7</value></enumeratedValue>
+          </dimArrayIndex>
+          <addressOffset>0x10</addressOffset>
+          <register>
+            <name>CR</name>
+            <description>Stream configuration register</description>
+            <addressOffset>0x00</addressOffset>
+            <fields>
+              <field><name>EN</name><description>Stream enable</description><bitOffset>0</bitOffset><bitWidth>1</bitWidth></field>
+              <field><name>DIR</name><description>Data transfer direction</description><bitRange>[7:6]</bitRange>
+                <enumeratedValues>
+                  <enumeratedValue><name>P2M</name><value>0</value></enumeratedValue>
+                  <enumeratedValue><name>M2P</name><value>1</value></enumeratedValue>
+                  <enumeratedValue><name>M2M</name><value>2</value></enumeratedValue>
+                </enumeratedValues>
+              </field>
+              <field><name>CHSEL</name><description>Channel selection</description><bitRange>[27:25]</bitRange></field>
+            </fields>
+          </register>
+          <register><name>NDTR</name><description>Number of data register</description><addressOffset>0x04</addressOffset></register>
+          <register><name>PAR</name><description>Peripheral address register</description><addressOffset>0x08</addressOffset></register>
+          <register><name>M0AR</name><description>Memory 0 address register</description><addressOffset>0x0C</addressOffset></register>
+          <register><name>M1AR</name><description>Memory 1 address register</description><addressOffset>0x10</addressOffset></register>
+          <register><name>FCR</name><description>FIFO control register</description><addressOffset>0x14</addressOffset><resetValue>0x00000021</resetValue></register>
+        </cluster>
+      </registers>
+    </peripheral>
+
+    <peripheral derivedFrom="DMA1"><name>DMA2</name><description>DMA controller 2</description><baseAddress>0x40020400</baseAddress></peripheral>
+
+    <peripheral derivedFrom="UART4"><name>UART5</name><description>Universal asynchronous receiver transmitter 5 (forward ref)</description><baseAddress>0x40005000</baseAddress></peripheral>
+
+    <peripheral>
+      <name>UART4</name>
+      <description>Universal asynchronous receiver transmitter 4</description>
+      <groupName>UART</groupName>
+      <baseAddress>0x40004C00</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x400</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register><name>CR1</name><description>Control register 1</description><addressOffset>0x00</addressOffset></register>
+        <register><name>CR2</name><description>Control register 2</description><addressOffset>0x04</addressOffset></register>
+        <register><name>CR3</name><description>Control register 3</description><addressOffset>0x08</addressOffset></register>
+        <register><name>BRR</name><description>Baud rate register</description><addressOffset>0x0C</addressOffset></register>
+        <register><name>ISR</name><description>Interrupt and status register</description><addressOffset>0x1C</addressOffset><access>read-only</access></register>
+        <register><name>ICR</name><description>Interrupt flag clear register</description><addressOffset>0x20</addressOffset><access>write-only</access></register>
+        <register><name>RDR</name><description>Receive data register</description><addressOffset>0x24</addressOffset><access>read-only</access></register>
+        <register><name>TDR</name><description>Transmit data register</description><addressOffset>0x28</addressOffset></register>
+      </registers>
+    </peripheral>
+
+    <peripheral>
+      <name>USART1</name>
+      <description>Universal synchronous asynchronous receiver transmitter 1</description>
+      <groupName>USART</groupName>
+      <baseAddress>0x40011000</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x400</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register><name>CR1</name><description>Control register 1</description><addressOffset>0x00</addressOffset>
+          <fields>
+            <field><name>UE</name><description>USART enable</description><bitOffset>0</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>RE</name><description>Receiver enable</description><bitOffset>2</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>TE</name><description>Transmitter enable</description><bitOffset>3</bitOffset><bitWidth>1</bitWidth></field>
+          </fields>
+        </register>
+        <register><name>CR2</name><description>Control register 2</description><addressOffset>0x04</addressOffset></register>
+        <register><name>CR3</name><description>Control register 3</description><addressOffset>0x08</addressOffset></register>
+        <register><name>BRR</name><description>Baud rate register</description><addressOffset>0x0C</addressOffset></register>
+        <register><name>ISR</name><description>Interrupt and status register</description><addressOffset>0x1C</addressOffset><access>read-only</access></register>
+        <register><name>RDR</name><description>Receive data register</description><addressOffset>0x24</addressOffset><access>read-only</access></register>
+        <register><name>TDR</name><description>Transmit data register</description><addressOffset>0x28</addressOffset></register>
+      </registers>
+    </peripheral>
+
+    <peripheral derivedFrom="USART1"><name>USART2</name><description>USART2</description><baseAddress>0x40004400</baseAddress></peripheral>
+
+    <peripheral>
+      <name>SPI1</name>
+      <description>Serial peripheral interface 1</description>
+      <groupName>SPI</groupName>
+      <baseAddress>0x40013000</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x400</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register><name>CR1</name><description>Control register 1</description><addressOffset>0x00</addressOffset></register>
+        <register><name>CR2</name><description>Control register 2</description><addressOffset>0x04</addressOffset></register>
+        <register><name>CFG1</name><description>Configuration register 1</description><addressOffset>0x08</addressOffset></register>
+        <register><name>CFG2</name><description>Configuration register 2</description><addressOffset>0x0C</addressOffset></register>
+        <register><name>SR</name><description>Status register</description><addressOffset>0x14</addressOffset><access>read-only</access></register>
+        <register><name>TXDR</name><description>Transmit data register</description><addressOffset>0x20</addressOffset><access>write-only</access></register>
+        <register><name>RXDR</name><description>Receive data register</description><addressOffset>0x30</addressOffset><access>read-only</access></register>
+      </registers>
+    </peripheral>
+
+    <peripheral derivedFrom="SPI1"><name>SPI2</name><description>Serial peripheral interface 2</description><baseAddress>0x40003800</baseAddress></peripheral>
+
+    <peripheral>
+      <name>TIM1</name>
+      <description>Advanced-control timer 1</description>
+      <groupName>TIM</groupName>
+      <baseAddress>0x40010000</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x400</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register><name>CR1</name><description>Control register 1</description><addressOffset>0x00</addressOffset></register>
+        <register><name>CR2</name><description>Control register 2</description><addressOffset>0x04</addressOffset></register>
+        <register><name>CNT</name><description>Counter</description><addressOffset>0x24</addressOffset></register>
+        <register><name>PSC</name><description>Prescaler</description><addressOffset>0x28</addressOffset></register>
+        <register><name>ARR</name><description>Auto-reload register</description><addressOffset>0x2C</addressOffset><resetValue>0xFFFFFFFF</resetValue></register>
+        <register>
+          <name>CCR1</name>
+          <description>Capture/compare register</description>
+          <addressOffset>0x34</addressOffset>
+          <fields>
+            <field><name>CCR</name><description>Capture/Compare value</description><bitRange>[15:0]</bitRange></field>
+          </fields>
+        </register>
+        <register derivedFrom="CCR1"><name>CCR2</name><addressOffset>0x38</addressOffset></register>
+        <register derivedFrom="CCR1"><name>CCR3</name><addressOffset>0x3C</addressOffset></register>
+        <register derivedFrom="CCR1"><name>CCR4</name><addressOffset>0x40</addressOffset></register>
+      </registers>
+    </peripheral>
+
+    <peripheral derivedFrom="TIM1"><name>TIM2</name><description>General-purpose timer 2</description><baseAddress>0x40000000</baseAddress></peripheral>
+    <peripheral derivedFrom="TIM1"><name>TIM3</name><description>General-purpose timer 3</description><baseAddress>0x40000400</baseAddress></peripheral>
+
+    <peripheral>
+      <name>FDCAN1</name>
+      <description>Controller area network with flexible data rate 1</description>
+      <groupName>FDCAN</groupName>
+      <baseAddress>0x4000A000</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x400</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register><name>CREL</name><description>Core release register</description><addressOffset>0x00</addressOffset><access>read-only</access><resetValue>0x32141218</resetValue></register>
+        <register><name>CCCR</name><description>CC control register</description><addressOffset>0x18</addressOffset><resetValue>0x00000001</resetValue>
+          <fields>
+            <field><name>INIT</name><description>Initialization</description><bitOffset>0</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>CCE</name><description>Configuration change enable</description><bitOffset>1</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>FDOE</name><description>FD operation enable</description><bitOffset>8</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>BRSE</name><description>Bit rate switch enable</description><bitOffset>9</bitOffset><bitWidth>1</bitWidth></field>
+          </fields>
+        </register>
+        <register><name>ECR</name><description>Error counter register</description><addressOffset>0x40</addressOffset><access>read-only</access></register>
+        <register><name>PSR</name><description>Protocol status register</description><addressOffset>0x44</addressOffset><access>read-only</access>
+          <fields>
+            <field><name>LEC</name><description>Last error code</description><bitRange>[2:0]</bitRange></field>
+            <field><name>EP</name><description>Error passive</description><bitOffset>5</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>EW</name><description>Warning status</description><bitOffset>6</bitOffset><bitWidth>1</bitWidth></field>
+            <field><name>BO</name><description>Bus off status</description><bitOffset>7</bitOffset><bitWidth>1</bitWidth></field>
+          </fields>
+        </register>
+        <cluster>
+          <name>BANK%s</name>
+          <description>FDCAN filter bank cluster</description>
+          <dim>4</dim>
+          <dimIncrement>0x20</dimIncrement>
+          <dimIndex>0-3</dimIndex>
+          <addressOffset>0x100</addressOffset>
+          <cluster>
+            <name>FILTER%s</name>
+            <description>Nested filter element</description>
+            <dim>4</dim>
+            <dimIncrement>0x08</dimIncrement>
+            <dimIndex>0-3</dimIndex>
+            <addressOffset>0x00</addressOffset>
+            <register><name>CFG</name><description>Filter configuration</description><addressOffset>0x00</addressOffset></register>
+            <register><name>MASK</name><description>Filter ID mask</description><addressOffset>0x04</addressOffset></register>
+          </cluster>
+        </cluster>
+      </registers>
+    </peripheral>
+
+    <peripheral derivedFrom="FDCAN1"><name>FDCAN2</name><description>FDCAN controller 2</description><baseAddress>0x4000A400</baseAddress></peripheral>
+
+    <peripheral>
+      <name>ADC1</name>
+      <description>Analog-to-digital converter 1</description>
+      <groupName>ADC</groupName>
+      <baseAddress>0x40022000</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x100</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register><name>ISR</name><description>Interrupt and status register</description><addressOffset>0x00</addressOffset></register>
+        <register><name>IER</name><description>Interrupt enable register</description><addressOffset>0x04</addressOffset></register>
+        <register><name>CR</name><description>Control register</description><addressOffset>0x08</addressOffset></register>
+        <register><name>CFGR</name><description>Configuration register</description><addressOffset>0x0C</addressOffset></register>
+        <register><name>DR</name><description>Regular data register</description><addressOffset>0x40</addressOffset><access>read-only</access></register>
+        <register><name>JDR%s</name><description>Injected data register</description><dim>4</dim><dimIncrement>4</dimIncrement><dimIndex>1-4</dimIndex><addressOffset>0x80</addressOffset><access>read-only</access></register>
+      </registers>
+    </peripheral>
+
+    <peripheral derivedFrom="ADC1"><name>ADC2</name><description>Analog-to-digital converter 2</description><baseAddress>0x40022100</baseAddress></peripheral>
+
+    <peripheral>
+      <name>ETH</name>
+      <description>Ethernet MAC controller</description>
+      <groupName>ETH</groupName>
+      <baseAddress>0x40028000</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x1400</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register><name>MACCR</name><description>MAC configuration register</description><addressOffset>0x0000</addressOffset></register>
+        <register><name>MACECR</name><description>MAC extended configuration register</description><addressOffset>0x0004</addressOffset></register>
+        <register><name>MACPFR</name><description>MAC packet filtering control</description><addressOffset>0x0008</addressOffset></register>
+        <register><name>MACISR</name><description>MAC interrupt status register</description><addressOffset>0x00B0</addressOffset><access>read-only</access></register>
+        <register><name>DMAMR</name><description>DMA mode register</description><addressOffset>0x1000</addressOffset></register>
+        <register><name>DMASR</name><description>DMA status register</description><addressOffset>0x1008</addressOffset></register>
+      </registers>
+    </peripheral>
+
+    <peripheral>
+      <name>NVIC</name>
+      <description>Nested Vectored Interrupt Controller</description>
+      <groupName>CORE</groupName>
+      <baseAddress>0xE000E100</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x400</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register><name>ISER%s</name><description>Interrupt Set-Enable Register</description><dim>8</dim><dimIncrement>4</dimIncrement><dimIndex>0-7</dimIndex><addressOffset>0x000</addressOffset></register>
+        <register><name>ICER%s</name><description>Interrupt Clear-Enable Register</description><dim>8</dim><dimIncrement>4</dimIncrement><dimIndex>0-7</dimIndex><addressOffset>0x080</addressOffset></register>
+        <register><name>ISPR%s</name><description>Interrupt Set-Pending Register</description><dim>8</dim><dimIncrement>4</dimIncrement><dimIndex>0-7</dimIndex><addressOffset>0x100</addressOffset></register>
+        <register><name>ICPR%s</name><description>Interrupt Clear-Pending Register</description><dim>8</dim><dimIncrement>4</dimIncrement><dimIndex>0-7</dimIndex><addressOffset>0x180</addressOffset></register>
+        <register><name>IABR%s</name><description>Interrupt Active Bit Register</description><dim>8</dim><dimIncrement>4</dimIncrement><dimIndex>0-7</dimIndex><addressOffset>0x200</addressOffset><access>read-only</access></register>
+        <register><name>IPR%s</name><description>Interrupt Priority Register</description><dim>60</dim><dimIncrement>4</dimIncrement><dimIndex>0-59</dimIndex><addressOffset>0x300</addressOffset></register>
+      </registers>
+    </peripheral>
+
+    <peripheral>
+      <name>SCB</name>
+      <description>System Control Block</description>
+      <groupName>CORE</groupName>
+      <baseAddress>0xE000ED00</baseAddress>
+      <addressBlock><offset>0x0</offset><size>0x100</size><usage>registers</usage></addressBlock>
+      <registers>
+        <register><name>CPUID</name><description>CPUID base register</description><addressOffset>0x00</addressOffset><access>read-only</access><resetValue>0x411FC271</resetValue></register>
+        <register><name>VTOR</name><description>Vector table offset register</description><addressOffset>0x08</addressOffset></register>
+        <register><name>CFSR</name><description>Configurable fault status register</description><addressOffset>0x28</addressOffset></register>
+        <register><name>HFSR</name><description>HardFault status register</description><addressOffset>0x2C</addressOffset></register>
+        <register><name>MMFAR</name><description>MemManage fault address register</description><addressOffset>0x34</addressOffset></register>
+        <register><name>BFAR</name><description>BusFault address register</description><addressOffset>0x38</addressOffset></register>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

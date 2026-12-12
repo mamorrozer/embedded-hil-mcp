@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,7 @@ class AuditLog:
         self.seq = 0
         self.last_error: str | None = None
         self._memory_records: list[dict[str, Any]] = []
+        self._lock = threading.Lock()
 
     def write(
         self,
@@ -37,39 +39,40 @@ class AuditLog:
         duration_ms: float = 0.0,
         response_bytes: int = 0,
     ) -> None:
-        self.seq += 1
-        record: dict[str, Any] = {
-            "seq": self.seq,
-            "ts": datetime.now(timezone.utc).isoformat(),
-            "policy_rev": policy_rev,
-            "tool": tool,
-            "risk_tier": risk_tier,
-            "decision": decision,
-            "status": status,
-            "error_code": error_code,
-            "target_hash": f"sha256:{hash_identifier(target)}" if target else "none",
-            "duration_ms": round(duration_ms, 2),
-            "bytes": response_bytes,
-        }
-        self._memory_records.append(record)
-        if len(self._memory_records) > 1000:
-            self._memory_records = self._memory_records[-1000:]
+        with self._lock:
+            self.seq += 1
+            record: dict[str, Any] = {
+                "seq": self.seq,
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "policy_rev": policy_rev,
+                "tool": tool,
+                "risk_tier": risk_tier,
+                "decision": decision,
+                "status": status,
+                "error_code": error_code,
+                "target_hash": f"sha256:{hash_identifier(target)}" if target else "none",
+                "duration_ms": round(duration_ms, 2),
+                "bytes": response_bytes,
+            }
+            self._memory_records.append(record)
+            if len(self._memory_records) > 1000:
+                self._memory_records = self._memory_records[-1000:]
 
-        if self.path is None:
-            return
+            if self.path is None:
+                return
 
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            line = json.dumps(record, ensure_ascii=False) + "\n"
-            if self.path.exists() and self.path.stat().st_size + len(line.encode("utf-8")) > self.max_bytes:
-                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-                rotated = self.path.with_name(f"audit-{stamp}-{secrets.token_hex(3)}.jsonl")
-                self.path.rename(rotated)
-            with self.path.open("a", encoding="utf-8") as fh:
-                fh.write(line)
-            self.last_error = None
-        except OSError as exc:
-            self.last_error = str(exc)
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                line = json.dumps(record, ensure_ascii=False) + "\n"
+                if self.path.exists() and self.path.stat().st_size + len(line.encode("utf-8")) > self.max_bytes:
+                    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                    rotated = self.path.with_name(f"audit-{stamp}-{secrets.token_hex(3)}.jsonl")
+                    self.path.rename(rotated)
+                with self.path.open("a", encoding="utf-8") as fh:
+                    fh.write(line)
+                self.last_error = None
+            except OSError as exc:
+                self.last_error = str(exc)
 
     def summary(self) -> dict[str, Any]:
         records = self._load_records()
@@ -101,15 +104,16 @@ class AuditLog:
         }
 
     def _load_records(self) -> list[dict[str, Any]]:
-        if self.path is None or not self.path.exists():
-            return list(self._memory_records)
-        rows: list[dict[str, Any]] = []
-        try:
-            with self.path.open("r", encoding="utf-8") as fh:
-                for line in fh:
-                    line = line.strip()
-                    if line:
-                        rows.append(json.loads(line))
-        except (OSError, json.JSONDecodeError):
-            return list(self._memory_records)
-        return rows
+        with self._lock:
+            if self.path is None or not self.path.exists():
+                return list(self._memory_records)
+            rows: list[dict[str, Any]] = []
+            try:
+                with self.path.open("r", encoding="utf-8") as fh:
+                    for line in fh:
+                        line = line.strip()
+                        if line:
+                            rows.append(json.loads(line))
+            except (OSError, json.JSONDecodeError):
+                return list(self._memory_records)
+            return rows

@@ -1,0 +1,141 @@
+
+Discarded input sections
+
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .group         0x00000000        0xc C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+FLASH            0x08000000         0x00010000         xr
+SRAM             0x20000000         0x00020000         xrw
+*default*        0x00000000         0xffffffff
+
+Linker script and memory map
+
+LOAD C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x20020000                        _estack = (ORIGIN (SRAM) + LENGTH (SRAM))
+
+.isr_vector     0x08000000       0x10
+                0x08000000                        . = ALIGN (0x4)
+ *(.isr_vector)
+ .isr_vector    0x08000000       0x10 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x08000000                vector_table
+                0x08000010                        . = ALIGN (0x4)
+
+.text           0x08000010      0x314
+                0x08000010                        . = ALIGN (0x4)
+ *(.text*)
+ .text          0x08000010        0x0 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .text.trigger_div_by_zero
+                0x08000010       0x24 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x08000010                trigger_div_by_zero
+ .text.read_unclocked_usart
+                0x08000034       0x38 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x08000034                read_unclocked_usart
+ .text.filter_sensor_samples
+                0x0800006c       0x60 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x0800006c                filter_sensor_samples
+ .text.main     0x080000cc       0x44 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x080000cc                main
+ .text.Reset_Handler
+                0x08000110        0xc C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x08000110                Reset_Handler
+ .text.Default_Handler
+                0x0800011c        0x8 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x0800011c                Default_Handler
+ *(.rodata*)
+ .rodata.g_cal_lut
+                0x08000124      0x200 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x08000124                g_cal_lut
+                0x08000324                        . = ALIGN (0x4)
+
+.glue_7         0x08000324        0x0
+ .glue_7        0x08000324        0x0 linker stubs
+
+.glue_7t        0x08000324        0x0
+ .glue_7t       0x08000324        0x0 linker stubs
+
+.vfp11_veneer   0x08000324        0x0
+ .vfp11_veneer  0x08000324        0x0 linker stubs
+
+.v4_bx          0x08000324        0x0
+ .v4_bx         0x08000324        0x0 linker stubs
+
+.iplt           0x08000324        0x0
+ .iplt          0x08000324        0x0 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+
+.rel.dyn        0x08000324        0x0
+ .rel.iplt      0x08000324        0x0 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+
+.data           0x20000000        0x0 load address 0x08000324
+                0x20000000                        . = ALIGN (0x4)
+ *(.data*)
+ .data          0x20000000        0x0 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x20000000                        . = ALIGN (0x4)
+
+.igot.plt       0x20000000        0x0 load address 0x08000324
+ .igot.plt      0x20000000        0x0 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+
+.bss            0x20000000      0x104 load address 0x08000324
+                0x20000000                        . = ALIGN (0x4)
+ *(.bss*)
+ .bss           0x20000000        0x0 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .bss.g_last_result
+                0x20000000        0x4 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x20000000                g_last_result
+ .bss.g_ring_buf
+                0x20000004      0x100 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                0x20000004                g_ring_buf
+                0x20000104                        . = ALIGN (0x4)
+OUTPUT(fixtures/elf/fault_demo_v2.elf elf32-littlearm)
+LOAD linker stubs
+
+.debug_info     0x00000000      0x252
+ .debug_info    0x00000000      0x252 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+
+.debug_abbrev   0x00000000      0x151
+ .debug_abbrev  0x00000000      0x151 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+
+.debug_aranges  0x00000000       0x48
+ .debug_aranges
+                0x00000000       0x48 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+
+.debug_rnglists
+                0x00000000       0x31
+ .debug_rnglists
+                0x00000000       0x31 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+
+.debug_macro    0x00000000      0xf6a
+ .debug_macro   0x00000000       0x63 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .debug_macro   0x00000063      0xaba C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .debug_macro   0x00000b1d       0x22 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .debug_macro   0x00000b3f       0x8e C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .debug_macro   0x00000bcd       0x51 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .debug_macro   0x00000c1e      0x103 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .debug_macro   0x00000d21       0x6a C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+ .debug_macro   0x00000d8b      0x1df C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+
+.debug_line     0x00000000      0x36a
+ .debug_line    0x00000000      0x36a C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+
+.debug_str      0x00000000     0x3c69
+ .debug_str     0x00000000     0x3c69 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                               0x3dcd (size before relaxing)
+
+.comment        0x00000000       0x43
+ .comment       0x00000000       0x43 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+                                 0x44 (size before relaxing)
+
+.ARM.attributes
+                0x00000000       0x2e
+ .ARM.attributes
+                0x00000000       0x2e C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o
+
+.debug_frame    0x00000000       0xd8
+ .debug_frame   0x00000000       0xd8 C:\Users\Song\AppData\Local\Temp\ccMVaZlJ.o

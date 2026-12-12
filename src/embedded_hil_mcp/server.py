@@ -1,9 +1,11 @@
-"""MCP Server implementation for embedded-hil-mcp (14 tools, default-safe)."""
+"""MCP Server implementation for embedded-hil-mcp (17 tools, default-safe)."""
 
 from __future__ import annotations
 
 import json
+import threading
 import time
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -18,7 +20,9 @@ from .diagnostics import (
     FreeRTOSTaskSample,
     HardFaultSnapshot,
     analyze_freertos_snapshot,
+    analyze_linker_map,
     decode_hardfault,
+    diff_elf_symbols,
     parse_hardfault_log,
     parse_int_auto,
     parse_monitor_log,
@@ -27,7 +31,9 @@ from .diagnostics import (
 from .protocol import (
     FaultPlan,
     analyze_env_stream,
+    decode_can_fault_frames,
     inspect_capture,
+    load_can_capture,
     replay_capture_verify,
     run_modbus_fault_simulation,
 )
@@ -35,6 +41,7 @@ from .protocol.capture import CaptureSession
 from .security import (
     E_ARGUMENT,
     E_POLICY,
+    E_RATE_LIMITED,
     E_TOO_LARGE,
     ApprovalAuthority,
     AuditLog,
@@ -70,6 +77,33 @@ class ServerContext:
         self.policy_store = policy_store
         self.audit_log = audit_log
         self.authority = authority or ApprovalAuthority()
+        self._rate_lock = threading.Lock()
+        self._call_timestamps: deque[float] = deque()
+        self._in_flight = 0
+
+    def acquire_call_slot(self, max_calls_per_minute: int, max_concurrent_calls: int) -> None:
+        now = time.monotonic()
+        cutoff = now - 60.0
+        with self._rate_lock:
+            while self._call_timestamps and self._call_timestamps[0] < cutoff:
+                self._call_timestamps.popleft()
+            if self._in_flight >= max_concurrent_calls:
+                raise SecurityError(
+                    E_RATE_LIMITED,
+                    f"Concurrent call limit reached ({self._in_flight}/{max_concurrent_calls}).",
+                )
+            if len(self._call_timestamps) >= max_calls_per_minute:
+                raise SecurityError(
+                    E_RATE_LIMITED,
+                    f"Rate limit exceeded ({max_calls_per_minute} calls/minute).",
+                )
+            self._call_timestamps.append(now)
+            self._in_flight += 1
+
+    def release_call_slot(self) -> None:
+        with self._rate_lock:
+            if self._in_flight > 0:
+                self._in_flight -= 1
 
 
 def _ro_annotations() -> types.ToolAnnotations:
@@ -130,11 +164,13 @@ def _handle_get_server_info(args: dict[str, Any], policy: PolicySnapshot, ctx: S
                 "max_file_bytes": policy.limits.max_file_bytes,
                 "max_response_bytes": policy.limits.max_response_bytes,
                 "max_sim_requests": policy.limits.max_sim_requests,
+                "max_calls_per_minute": policy.limits.max_calls_per_minute,
+                "max_concurrent_calls": policy.limits.max_concurrent_calls,
             },
         },
         "safety_boundaries": {
             "default_mode": "read_only",
-            "real_hardware_access": "strictly_forbidden_in_v0.1",
+            "real_hardware_access": "strictly_forbidden",
             "hardware_mutating_gate": "default_denied_requires_out_of_band_approval",
         },
     }
@@ -304,6 +340,49 @@ def _handle_capture_replay_verify(args: dict[str, Any], policy: PolicySnapshot, 
     return replay_capture_verify(session, speedup=float(args.get("speedup", 50.0)))
 
 
+def _handle_analyze_linker_map(args: dict[str, Any], policy: PolicySnapshot, ctx: ServerContext) -> dict[str, Any]:
+    root_alias = args.get("root_alias")
+    map_path = _resolve_file(policy, str(args["map_path"]), root_alias)
+    compare_path = (
+        _resolve_file(policy, str(args["compare_map_path"]), root_alias)
+        if args.get("compare_map_path")
+        else None
+    )
+    return analyze_linker_map(
+        map_path,
+        compare_map_path=compare_path,
+        top_n=int(args.get("top_n", 15)),
+        warn_pct=float(args.get("warn_pct", 80.0)),
+        critical_pct=float(args.get("critical_pct", 95.0)),
+    )
+
+
+def _handle_diff_elf_symbols(args: dict[str, Any], policy: PolicySnapshot, ctx: ServerContext) -> dict[str, Any]:
+    root_alias = args.get("root_alias")
+    base_elf = _resolve_file(policy, str(args["base_elf_path"]), root_alias)
+    target_elf = _resolve_file(policy, str(args["target_elf_path"]), root_alias)
+    return diff_elf_symbols(
+        base_elf,
+        target_elf,
+        top_n=int(args.get("top_n", 25)),
+        symbol_type=str(args.get("symbol_type", "all")),
+    )
+
+
+def _handle_can_fault_decode(args: dict[str, Any], policy: PolicySnapshot, ctx: ServerContext) -> dict[str, Any]:
+    if args.get("capture_path"):
+        cap_path = _resolve_file(policy, str(args["capture_path"]), args.get("root_alias"))
+        frames = load_can_capture(cap_path)
+    elif args.get("frames"):
+        frames_arg = args["frames"]
+        if not isinstance(frames_arg, list) or not frames_arg:
+            raise SecurityError(E_ARGUMENT, "frames must be a non-empty list.")
+        frames = frames_arg
+    else:
+        raise SecurityError(E_ARGUMENT, "Provide either capture_path or frames.")
+    return decode_can_fault_frames(frames)
+
+
 # ------------------------------------------------------------------ Registry
 
 
@@ -400,7 +479,10 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="diag_analyze_freertos_stack",
-        description="Analyze FreeRTOS task stack high-water marks, CPU%, heap usage, and priority inheritance from monitor logs or JSON.",
+        description=(
+            "Analyze FreeRTOS task stack high-water marks, CPU%, heap usage, "
+            "and priority inheritance from monitor logs or JSON."
+        ),
         risk_tier=RiskTier.READ_ONLY,
         verification_mode="offline_analysis",
         input_schema={
@@ -568,6 +650,64 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
         annotations=_sim_annotations(),
         handler=_handle_capture_replay_verify,
     ),
+    ToolSpec(
+        name="diag_analyze_linker_map",
+        description="Analyze GNU ld .map Flash/RAM memory budgets, top objects/symbols, or diff two firmware .map revisions.",
+        risk_tier=RiskTier.READ_ONLY,
+        verification_mode="offline_analysis",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "map_path": {"type": "string"},
+                "compare_map_path": {"type": "string"},
+                "top_n": {"type": "integer", "minimum": 1, "maximum": 200},
+                "warn_pct": {"type": "number", "minimum": 1.0, "maximum": 100.0},
+                "critical_pct": {"type": "number", "minimum": 1.0, "maximum": 100.0},
+                "root_alias": {"type": "string"},
+            },
+            "required": ["map_path"],
+            "additionalProperties": False,
+        },
+        annotations=_ro_annotations(),
+        handler=_handle_analyze_linker_map,
+    ),
+    ToolSpec(
+        name="diag_diff_elf_symbols",
+        description="Compare two authorized ELF binaries for Flash/RAM section deltas and added/removed/resized symbols.",
+        risk_tier=RiskTier.READ_ONLY,
+        verification_mode="offline_analysis",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "base_elf_path": {"type": "string"},
+                "target_elf_path": {"type": "string"},
+                "top_n": {"type": "integer", "minimum": 1, "maximum": 200},
+                "symbol_type": {"type": "string", "enum": ["all", "func", "object"]},
+                "root_alias": {"type": "string"},
+            },
+            "required": ["base_elf_path", "target_elf_path"],
+            "additionalProperties": False,
+        },
+        annotations=_ro_annotations(),
+        handler=_handle_diff_elf_symbols,
+    ),
+    ToolSpec(
+        name="hil_can_fault_decode",
+        description="Decode offline CAN 2.0 / CAN-FD / CANopen (EMCY, SDO abort, NMT, Heartbeat) and SocketCAN error frames.",
+        risk_tier=RiskTier.READ_ONLY,
+        verification_mode="offline_analysis",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "capture_path": {"type": "string"},
+                "frames": {"type": "array", "items": {"type": "object"}, "minItems": 1},
+                "root_alias": {"type": "string"},
+            },
+            "additionalProperties": False,
+        },
+        annotations=_ro_annotations(),
+        handler=_handle_can_fault_decode,
+    ),
 )
 
 _TOOL_MAP = {spec.name: spec for spec in TOOL_SPECS}
@@ -592,12 +732,20 @@ def dispatch_tool_call(
     target_hint = str(
         args.get("svd_path")
         or args.get("elf_path")
+        or args.get("map_path")
+        or args.get("compare_map_path")
+        or args.get("base_elf_path")
+        or args.get("target_elf_path")
         or args.get("capture_path")
         or args.get("target")
         or ""
     ) or None
 
+    slot_acquired = False
     try:
+        ctx.acquire_call_slot(policy.limits.max_calls_per_minute, policy.limits.max_concurrent_calls)
+        slot_acquired = True
+
         if policy.fail_closed and name not in ("hil_get_server_info", "hil_get_audit_summary"):
             msg = (policy.error or {}).get("message", "Policy is fail-closed.")
             raise SecurityError(E_POLICY, msg)
@@ -662,6 +810,9 @@ def dispatch_tool_call(
             },
             "hardware_touched": False,
         }, True
+    finally:
+        if slot_acquired:
+            ctx.release_call_slot()
 
 
 def create_mcp_server(ctx: ServerContext) -> Server:

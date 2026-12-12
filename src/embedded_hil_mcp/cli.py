@@ -25,6 +25,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to policy JSON file (or set EMBEDDED_HIL_POLICY).",
     )
     ap.add_argument(
+        "--agenthub-projects",
+        default=os.environ.get("EMBEDDED_HIL_AGENTHUB_PROJECTS"),
+        help="Path to agenthub.panel.projects/1 JSON registry for zero-modification read-only mounting.",
+    )
+    ap.add_argument(
         "--workspace",
         action="append",
         default=[],
@@ -40,12 +45,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.policy and args.agenthub_projects:
+        parser.error("Cannot specify both --policy and --agenthub-projects.")
+
     workspaces = list(args.workspace)
     if not workspaces and os.environ.get("EMBEDDED_HIL_WORKSPACE"):
         workspaces = [os.environ["EMBEDDED_HIL_WORKSPACE"]]
 
     policy_path = Path(args.policy) if args.policy else None
+    agenthub_path = Path(args.agenthub_projects) if args.agenthub_projects else None
     audit_path = Path(args.audit) if args.audit else None
 
     ctx = ServerContext(
@@ -53,6 +63,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             config_path=policy_path,
             workspaces=workspaces,
             audit_path=audit_path,
+            agenthub_projects_path=agenthub_path,
         ),
         audit_log=AuditLog(path=audit_path),
     )
