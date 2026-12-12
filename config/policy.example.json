@@ -1,0 +1,16 @@
+{
+  "schema": "embedded-hil-mcp.policy/1",
+  "mode": "read_only",
+  "real_hardware_allowed": false,
+  "roots": [
+    {
+      "alias": "fixtures",
+      "path": "D:\\Projects\\embedded-hil-mcp\\fixtures"
+    }
+  ],
+  "limits": {
+    "max_file_bytes": 16777216,
+    "max_response_bytes": 524288,
+    "max_sim_requests": 64
+  }
+}

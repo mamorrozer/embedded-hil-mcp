@@ -1,0 +1,14 @@
+[monitor] init: 5 tasks, heap free=8320
+===== FreeRTOS monitor @ 12 s =====
+task         prio state stack_free cpu%   flag
+------------------------------------------------------
+counter      2    BLK   218        12
+telemetry    3    BLK   42         18     STACK-LOW
+sensor_bus   4    RDY   180        25     PRIO-INH
+mon          1    RDY   240        2
+IDLE         0    RDY   118        43
+------------------------------------------------------
+heap: free=8320 min_ever=6144
+!! 有任务栈剩余 < 64 字（256 字节），调大栈深或查递归
+!! 检测到优先级继承（某任务 cur>base），说明有互斥锁竞争
+======================================================

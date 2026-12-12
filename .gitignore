@@ -1,0 +1,17 @@
+# Virtual environments & Python artifacts
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.pytest_tmp/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Runtime state, audit logs & local policies
+var/
+config/policy.json
+*.log

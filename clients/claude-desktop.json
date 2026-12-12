@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "embedded-hil-mcp": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "D:\\Projects\\embedded-hil-mcp",
+        "run",
+        "--python",
+        "3.12",
+        "embedded-hil-mcp",
+        "--workspace",
+        "D:\\Projects\\embedded-hil-mcp\\fixtures"
+      ]
+    }
+  }
+}
