@@ -15,6 +15,11 @@
 - Security & protocol hardening: sliding-window rate limiter, in-flight concurrency guard, thread-safe single-use approval token consumption, `NaN`/`inf` TTL rejection, and adversarial test suite.
 - Zero-modification AgentHub read-only adapter (`--agenthub-projects`, `embedded_hil_mcp.adapters.agenthub`) and GitHub Actions CI (`ruff`, `mypy`, `pytest`, live MCP stdio smoke test).
 
-## v0.3 (Planned — Trace Decoding & Controlled Probe Sidecar)
-- Segger RTT / ITM SWO binary trace log decoding and multi-vendor SVD pack index.
+## v0.3 (Current — SWO Trace Decoding, Multi-Vendor SVD Pack Index & MCP Prompts)
+- ARM CoreSight ITM/DWT SWO binary trace decoder (`diag_decode_swo_trace`) with ITM console reassembly, DWT exception timeline, and ELF-attributed PC hotspot profiling.
+- Multi-vendor SVD workspace pack indexer (`svd_index_workspace`) and offline bitfield encoder (`svd_encode_register_value`).
+- Thread-safe ELF symbol/DWARF LRU index cache (`bisect_right`), HardFault stacked-register & input hardening, and Modbus `write_multiple` (`0x10`) simulation.
+- Standard read-only MCP Prompts (`triage_hardfault`, `audit_memory_regression`, `diagnose_field_trace`).
+
+## v0.4 (Planned — Controlled Probe Sidecar)
 - Optional isolated probe sidecar (pyOCD/OpenOCD) strictly gated behind out-of-band human approval tokens and OS-level process isolation.

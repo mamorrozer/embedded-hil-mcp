@@ -26,7 +26,7 @@ async def test_mcp_stdio_end_to_end() -> None:
 
             tools_res = await session.list_tools()
             names = {t.name for t in tools_res.tools}
-            assert len(names) == 17
+            assert len(names) == 20
             assert {
                 "hil_get_server_info",
                 "hil_get_audit_summary",
@@ -37,10 +37,13 @@ async def test_mcp_stdio_end_to_end() -> None:
                 "diag_parse_sensor_stream",
                 "diag_analyze_linker_map",
                 "diag_diff_elf_symbols",
+                "diag_decode_swo_trace",
                 "svd_list_peripherals",
                 "svd_query_register",
                 "svd_lookup_address",
                 "svd_decode_register_value",
+                "svd_encode_register_value",
+                "svd_index_workspace",
                 "hil_modbus_fault_sim",
                 "hil_capture_inspect",
                 "hil_capture_replay_verify",
@@ -150,8 +153,40 @@ async def test_mcp_stdio_end_to_end() -> None:
             can_data = json.loads(can_res.content[0].text)
             assert can_data["summary"]["bus_off_detected"] is True
 
-            # 8. Audit summary reflects both allow and deny
+            # 8. SVD pack index, SVD encode, SWO trace decode, and MCP Prompts
+            idx_res = await session.call_tool("svd_index_workspace", {"peripheral": "FDCAN"})
+            assert idx_res.isError is False
+            assert json.loads(idx_res.content[0].text)["matched_devices"] == 1
+
+            enc_res = await session.call_tool(
+                "svd_encode_register_value",
+                {
+                    "svd_path": "svd/stm32f407_mini.svd",
+                    "peripheral": "USART1",
+                    "register": "CR1",
+                    "field_values": {"UE": 1, "TE": 1, "RE": 1, "M": "9bit"},
+                },
+            )
+            assert enc_res.isError is False
+            assert json.loads(enc_res.content[0].text)["encoded_value"] == "0x0000300C"
+
+            swo_res = await session.call_tool(
+                "diag_decode_swo_trace",
+                {"trace_path": "traces/cortexm_swo_sample.bin", "elf_path": "elf/fault_demo.elf"},
+            )
+            assert swo_res.isError is False
+            swo_data = json.loads(swo_res.content[0].text)
+            assert swo_data["console_text"] == "BOOT OK\nDIV0_TEST\n"
+            assert swo_data["dwt"]["pc_hotspots"][0]["function"] == "trigger_div_by_zero"
+
+            prompts_res = await session.list_prompts()
+            prompt_names = {p.name for p in prompts_res.prompts}
+            assert {"triage_hardfault", "audit_memory_regression", "diagnose_field_trace"} == prompt_names
+            prompt_res = await session.get_prompt("triage_hardfault", {"elf_path": "elf/fault_demo.elf"})
+            assert "diag_decode_hardfault" in prompt_res.messages[0].content.text
+
+            # 9. Audit summary reflects both allow and deny
             audit_res = await session.call_tool("hil_get_audit_summary", {})
             audit_data = json.loads(audit_res.content[0].text)
-            assert audit_data["by_decision"]["allow"] >= 8
+            assert audit_data["by_decision"]["allow"] >= 11
             assert audit_data["by_decision"]["deny"] >= 2

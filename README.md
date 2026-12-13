@@ -50,7 +50,7 @@ Ready-to-use client configurations are in [`clients/`](clients/):
 
 ---
 
-## MCP Tools (17)
+## MCP Tools (20) & Prompts (3)
 
 | Tool | Risk Tier | Purpose |
 |---|---|---|
@@ -58,19 +58,24 @@ Ready-to-use client configurations are in [`clients/`](clients/):
 | `hil_get_audit_summary` | `read_only` | Aggregate allow/deny audit counts (no raw paths or tokens) |
 | `hil_hardware_action` | `hardware_mutating` | **Default-denied** gate; blocks real hardware, requires `virtual_gated` + out-of-band token (or `dry_run=true`) |
 | `diag_decode_hardfault` | `read_only` | Decode Cortex-M `CFSR`/`HFSR`/`EXC_RETURN` with optional ELF + SVD cross-reference |
-| `diag_resolve_elf_address` | `read_only` | Pure-Python ELF symbol + DWARF `file:line` + Flash/RAM range check |
+| `diag_resolve_elf_address` | `read_only` | Pure-Python cached ELF symbol + DWARF `file:line` + Flash/RAM range check |
 | `diag_analyze_freertos_stack` | `read_only` | Parse `stack_monitor` logs/JSON for stack watermarks, CPU%, heap, and `PRIO-INH` |
 | `diag_parse_sensor_stream` | `read_only` | Assemble fragmented UART `ENV` chunks, verify CRC-16/CCITT-FALSE, track sequence gaps/wraps |
 | `diag_analyze_linker_map` | `read_only` | Analyze GNU `ld` `.map` Flash/RAM budgets, top objects/symbols, or diff two `.map` revisions |
 | `diag_diff_elf_symbols` | `read_only` | Compare two ELF binaries for section Flash/RAM deltas and added/removed/resized symbols |
+| `diag_decode_swo_trace` | `read_only` | Decode CoreSight ITM/DWT SWO binary streams (ITM console, DWT exceptions, ELF-attributed PC hotspots) |
 | `svd_list_peripherals` | `read_only` | List peripherals in a CMSIS-SVD file (`derivedFrom` & `<cluster>` aware) |
 | `svd_query_register` | `read_only` | Query register offsets, reset values, access modes, and bitfields |
 | `svd_lookup_address` | `read_only` | Reverse-lookup a 32-bit MMIO address (e.g., `BFAR`) in SVD using $O(\log N)$ index |
 | `svd_decode_register_value` | `read_only` | Decode a 32-bit value into named bitfields, enums, and reset-value diffs |
+| `svd_encode_register_value` | `read_only` | Encode SVD bitfields/enums into a 32-bit value with clear/set masks (offline, read-only) |
+| `svd_index_workspace` | `read_only` | Scan an authorized workspace for `.svd` files and filter by vendor, CPU, or peripheral |
 | `hil_modbus_fault_sim` | `virtual_sim` | Run Modbus RTU requests against a virtual 7-fault-mode DUT (`in_memory` or `loopback_tcp`) |
 | `hil_capture_inspect` | `read_only` | Decode JSONL Modbus captures and flag CRC errors, exceptions, and silent gaps |
 | `hil_capture_replay_verify` | `virtual_sim` | Replay recorded S2C frames over `127.0.0.1:0` loopback TCP and verify byte-exact delivery |
 | `hil_can_fault_decode` | `read_only` | Decode offline CAN 2.0 / CAN-FD / CANopen (EMCY, SDO abort, NMT, Heartbeat) & SocketCAN error frames |
+
+Built-in read-only **MCP Prompts**: `triage_hardfault`, `audit_memory_regression`, `diagnose_field_trace`.
 
 ---
 
@@ -110,6 +115,16 @@ Ready-to-use client configurations are in [`clients/`](clients/):
 }
 ```
 **Output:** Flags `canopen_sdo_abort:0x06020000` (Object does not exist), `canopen_emcy:0x4210` (Excess Temperature), `canfd_esi_error_passive`, `dlc_mismatch`, and `ERR_BUSOFF + ERR_ACK` with actionable bus-termination & bit-timing recommendations.
+
+### 4. CoreSight SWO Binary Trace & ELF Hotspot Attribution
+**Input (`diag_decode_swo_trace`):**
+```json
+{
+  "trace_path": "traces/cortexm_swo_sample.bin",
+  "elf_path": "elf/fault_demo.elf"
+}
+```
+**Output:** Reassembles ITM Port 0 console text (`BOOT OK\nDIV0_TEST\n`), decodes `SysTick` / `IRQ16` / `HardFault` exception timeline, flags ITM overflow, and maps DWT PC samples directly to `trigger_div_by_zero` (`fault_demo.c`).
 
 ---
 

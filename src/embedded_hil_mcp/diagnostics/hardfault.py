@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..security.errors import E_ARGUMENT, SecurityError
 from ..svd.parser import lookup_address, parse_svd_file
 from .elf_resolver import resolve_elf_address
 
@@ -55,18 +56,38 @@ _REG_PATTERNS = {
     "bfar": re.compile(r"\bBFAR\s*[:=]\s*(0x[0-9A-Fa-f]+|\d+)", re.IGNORECASE),
     "xpsr": re.compile(r"\bx?PSR\s*[:=]\s*(0x[0-9A-Fa-f]+|\d+)", re.IGNORECASE),
     "exc_return": re.compile(r"\bEXC_RETURN\s*[:=]\s*(0x[0-9A-Fa-f]+|\d+)", re.IGNORECASE),
+    "r0": re.compile(r"\bR0\s*[:=]\s*(0x[0-9A-Fa-f]+|\d+)", re.IGNORECASE),
+    "r1": re.compile(r"\bR1\s*[:=]\s*(0x[0-9A-Fa-f]+|\d+)", re.IGNORECASE),
+    "r2": re.compile(r"\bR2\s*[:=]\s*(0x[0-9A-Fa-f]+|\d+)", re.IGNORECASE),
+    "r3": re.compile(r"\bR3\s*[:=]\s*(0x[0-9A-Fa-f]+|\d+)", re.IGNORECASE),
+    "r12": re.compile(r"\bR12\s*[:=]\s*(0x[0-9A-Fa-f]+|\d+)", re.IGNORECASE),
 }
 
 
 def parse_int_auto(val: int | str | None, default: int = 0) -> int:
     if val is None:
         return default
+    if isinstance(val, bool):
+        raise SecurityError(E_ARGUMENT, "Boolean is not a valid integer register/address.")
     if isinstance(val, int):
+        if val < 0:
+            raise SecurityError(E_ARGUMENT, f"Negative register/address value is invalid: {val}.")
         return val
     s = str(val).strip()
     if not s:
         return default
-    return int(s, 16) if s.lower().startswith("0x") else int(s, 0)
+    try:
+        if s.lower().startswith("0x"):
+            parsed = int(s, 16)
+        elif re.fullmatch(r"[0-9a-fA-F]{8}", s):
+            parsed = int(s, 16)
+        else:
+            parsed = int(s, 0)
+    except ValueError as exc:
+        raise SecurityError(E_ARGUMENT, f"Invalid integer/hex register value: {val!r}.") from exc
+    if parsed < 0:
+        raise SecurityError(E_ARGUMENT, f"Negative register/address value is invalid: {val!r}.")
+    return parsed
 
 
 @dataclass(frozen=True)
@@ -80,6 +101,11 @@ class HardFaultSnapshot:
     bfar: int = 0
     xpsr: int = 0
     exc_return: int = 0
+    r0: int | None = None
+    r1: int | None = None
+    r2: int | None = None
+    r3: int | None = None
+    r12: int | None = None
 
 
 def parse_hardfault_log(raw_log: str) -> HardFaultSnapshot:
@@ -142,8 +168,18 @@ def decode_hardfault(
         diagnoses.append(
             "UNDEFINSTR: Executed invalid/data opcode. Check uninitialized callback pointers or stack corruption."
         )
+    if ufsr & (1 << 8):
+        diagnoses.append("UNALIGNED: Unaligned memory access (LDM/STM or CCR.UNALIGN_TRP=1).")
+    if ufsr & (1 << 2):
+        diagnoses.append("INVPC: Invalid PC load on exception return (corrupted EXC_RETURN or stacked frame).")
     if ufsr & (1 << 3):
         diagnoses.append("NOCP: FPU instruction executed before enabling CP10/CP11 in SCB->CPACR.")
+    if bfsr & (1 << 0):
+        diagnoses.append("IBUSERR: Instruction bus error on prefetch (invalid branch target or flash wait states).")
+    if bfsr & (1 << 3):
+        diagnoses.append("UNSTKERR: Bus fault on exception unstacking (MSP/PSP corrupted while in ISR).")
+    if bfsr & (1 << 4):
+        diagnoses.append("STKERR: Bus fault on exception stacking (SP overflowed past valid SRAM).")
     if bfsr & (1 << 1):
         diagnoses.append(
             f"PRECISERR: Precise bus fault at address 0x{snapshot.bfar:08X}. "
@@ -162,16 +198,27 @@ def decode_hardfault(
             "No single CFSR/HFSR signature matched. Verify PC is in executable Flash (.text) and SP is in valid SRAM."
         )
 
+    regs_out: dict[str, str] = {
+        "pc": f"0x{snapshot.pc:08X}",
+        "lr": f"0x{snapshot.lr:08X}",
+        "sp": f"0x{snapshot.sp:08X}",
+        "cfsr": f"0x{snapshot.cfsr:08X}",
+        "hfsr": f"0x{snapshot.hfsr:08X}",
+        "mmfar": f"0x{snapshot.mmfar:08X}",
+        "bfar": f"0x{snapshot.bfar:08X}",
+    }
+    for name, val in (
+        ("r0", snapshot.r0),
+        ("r1", snapshot.r1),
+        ("r2", snapshot.r2),
+        ("r3", snapshot.r3),
+        ("r12", snapshot.r12),
+    ):
+        if val is not None:
+            regs_out[name] = f"0x{val:08X}"
+
     out: dict[str, Any] = {
-        "registers": {
-            "pc": f"0x{snapshot.pc:08X}",
-            "lr": f"0x{snapshot.lr:08X}",
-            "sp": f"0x{snapshot.sp:08X}",
-            "cfsr": f"0x{snapshot.cfsr:08X}",
-            "hfsr": f"0x{snapshot.hfsr:08X}",
-            "mmfar": f"0x{snapshot.mmfar:08X}",
-            "bfar": f"0x{snapshot.bfar:08X}",
-        },
+        "registers": regs_out,
         "exc_return": _decode_exc_return(snapshot.exc_return),
         "fault_bits": {
             "mmfsr": mmfsr_hits,

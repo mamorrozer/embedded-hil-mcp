@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from ..security.errors import E_ARGUMENT, SecurityError
 from .crc import crc16_modbus
 
 EXCEPTION_ILLEGAL_FUNCTION = 0x01
@@ -139,8 +140,10 @@ class FaultInjector:
     def transform(self, seq: int, normal: Optional[bytes], unit: int, func: int) -> list[tuple[bytes, float]]:
         p = self.plan
         delay_s = float(p.delay_at.get(seq, 0.0))
+        if delay_s < 0:
+            raise SecurityError(E_ARGUMENT, f"Negative delay_at for seq {seq} is invalid: {delay_s}.")
         if delay_s > 0 and p.simulate_realtime_delays:
-            time.sleep(delay_s)
+            time.sleep(min(delay_s, 2.0))
 
         if seq in p.silent_at:
             self.log.append({"seq": seq, "fault": "silent", "bytes": 0, "delay_ms": round(delay_s * 1000, 2)})
@@ -360,7 +363,10 @@ def run_modbus_fault_simulation(
 
 def _build_request_from_spec(unit: int, spec: dict[str, Any]) -> bytes:
     if "raw_hex" in spec:
-        return bytes.fromhex(str(spec["raw_hex"]))
+        try:
+            return bytes.fromhex(str(spec["raw_hex"]).strip())
+        except ValueError as exc:
+            raise SecurityError(E_ARGUMENT, f"Invalid Modbus raw_hex: {exc}") from exc
     func = str(spec.get("function", "read_holding")).lower()
     addr = int(spec.get("address", 0))
     if func in ("read_holding", "0x03", "3"):
@@ -372,6 +378,15 @@ def _build_request_from_spec(unit: int, spec: dict[str, Any]) -> bytes:
     if func in ("write_single", "0x06", "6"):
         val = int(spec.get("value", 0))
         return build_write_single_request(unit, addr, val)
+    if func in ("write_multiple", "0x10", "16"):
+        values_raw = spec.get("values")
+        if not isinstance(values_raw, list) or not values_raw or len(values_raw) > 123:
+            raise SecurityError(E_ARGUMENT, "write_multiple requires a non-empty 'values' list (1..123).")
+        vals = [int(v) for v in values_raw]
+        if any(v < 0 or v > 0xFFFF for v in vals):
+            raise SecurityError(E_ARGUMENT, "write_multiple values must be in 0..65535.")
+        payload = b"".join(struct.pack(">H", v) for v in vals)
+        return with_crc(bytes([unit, FUNC_WRITE_MULTIPLE]) + struct.pack(">HHB", addr, len(vals), len(payload)) + payload)
     return with_crc(bytes([unit, 0x08]) + struct.pack(">HH", 0, 0))
 
 

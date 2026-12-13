@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from embedded_hil_mcp.protocol import (
     FaultPlan,
     FrameFreshness,
@@ -17,6 +19,7 @@ from embedded_hil_mcp.protocol import (
     run_modbus_fault_simulation,
 )
 from embedded_hil_mcp.protocol.capture import CaptureSession
+from embedded_hil_mcp.security import E_ARGUMENT, SecurityError
 
 CAPTURE_PATH = Path(__file__).resolve().parent.parent / "fixtures" / "captures" / "modbus_fault_session.jsonl"
 
@@ -99,3 +102,25 @@ def test_capture_inspect_and_loopback_replay() -> None:
     assert replayed["transport"] == "loopback_tcp"
     assert replayed["byte_exact_match"] is True
     assert replayed["received_bytes"] == replayed["expected_bytes"] > 0
+
+
+def test_modbus_write_multiple_and_invalid_inputs() -> None:
+    sim = run_modbus_fault_simulation(
+        [
+            {"function": "write_multiple", "address": 0, "values": [123, 456]},
+            {"function": "read_holding", "address": 0, "count": 2},
+        ],
+        transport="in_memory",
+    )
+    assert sim["exchanges"][1]["response"]["registers"] == [123, 456]
+
+    with pytest.raises(SecurityError) as exc_hex:
+        run_modbus_fault_simulation([{"raw_hex": "ZZZZ"}])
+    assert exc_hex.value.code == E_ARGUMENT
+
+    with pytest.raises(SecurityError) as exc_delay:
+        run_modbus_fault_simulation(
+            [{"function": "read_holding", "address": 0, "count": 1}],
+            fault_plan=FaultPlan(delay_at={1: -0.5}),
+        )
+    assert exc_delay.value.code == E_ARGUMENT

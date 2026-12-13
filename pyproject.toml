@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "embedded-hil-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "Safe-by-default, offline-first MCP server for embedded firmware diagnostics, CMSIS-SVD register inspection, and virtual HIL protocol testing."
 readme = "README.md"
 license = "MIT"

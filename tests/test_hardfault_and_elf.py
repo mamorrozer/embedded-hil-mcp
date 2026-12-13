@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
+
+import pytest
 
 from embedded_hil_mcp.diagnostics import (
     HardFaultSnapshot,
     decode_hardfault,
     inspect_elf_summary,
     parse_hardfault_log,
+    parse_int_auto,
     resolve_elf_address,
 )
+from embedded_hil_mcp.security import E_ARGUMENT, SecurityError
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
 ELF_PATH = FIXTURES_DIR / "elf" / "fault_demo.elf"
@@ -74,3 +79,28 @@ def test_decode_hardfault_invstate_and_impreciserr() -> None:
 
     imp = decode_hardfault(HardFaultSnapshot(pc=0x08000100, cfsr=0x00000400, hfsr=0x40000000))
     assert any("IMPRECISERR" in d for d in imp["diagnoses"])
+
+    unaligned = decode_hardfault(HardFaultSnapshot(pc=0x08000100, cfsr=0x01001000, hfsr=0x40000000))
+    assert any("UNALIGNED" in d for d in unaligned["diagnoses"])
+    assert any("STKERR" in d for d in unaligned["diagnoses"])
+
+
+def test_parse_int_auto_hardening_and_cached_elf_speed() -> None:
+    with pytest.raises(SecurityError) as exc_bool:
+        parse_int_auto(True)
+    assert exc_bool.value.code == E_ARGUMENT
+
+    with pytest.raises(SecurityError) as exc_bad:
+        parse_int_auto("not_a_hex")
+    assert exc_bad.value.code == E_ARGUMENT
+
+    assert parse_int_auto("00000064") == 0x64
+
+    # Warm ELF index cache and verify 100 lookups complete rapidly
+    first = resolve_elf_address(ELF_PATH, 0x08000026, sp=0x2001FFE0)
+    t0 = time.perf_counter()
+    for _ in range(100):
+        again = resolve_elf_address(ELF_PATH, 0x08000026, sp=0x2001FFE0)
+        assert again["symbol"] == first["symbol"]
+        assert again["source_location"] == first["source_location"]
+    assert (time.perf_counter() - t0) < 0.15

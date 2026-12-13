@@ -100,6 +100,23 @@ async def run_smoke() -> None:
             )
             print("[10] CAN Fault summary:", json.loads(can_dec.content[0].text)["summary"])
 
+            svd_idx = await session.call_tool("svd_index_workspace", {})
+            print("[11] SVD Index devices:", json.loads(svd_idx.content[0].text)["matched_devices"])
+
+            swo_dec = await session.call_tool(
+                "diag_decode_swo_trace",
+                {"trace_path": "traces/cortexm_swo_sample.bin", "elf_path": "elf/fault_demo.elf"},
+            )
+            swo_data = json.loads(swo_dec.content[0].text)
+            print(
+                "[12] SWO Trace console & top hotspot:",
+                repr(swo_data["console_text"]),
+                swo_data["dwt"]["pc_hotspots"][0]["function"],
+            )
+
+            prompts_res = await session.list_prompts()
+            print(f"[13] MCP Prompts ({len(prompts_res.prompts)}): {[p.name for p in prompts_res.prompts]}")
+
 
 if __name__ == "__main__":
     asyncio.run(run_smoke())

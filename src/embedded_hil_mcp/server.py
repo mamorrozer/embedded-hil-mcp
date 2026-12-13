@@ -1,4 +1,4 @@
-"""MCP Server implementation for embedded-hil-mcp (17 tools, default-safe)."""
+"""MCP Server implementation for embedded-hil-mcp (20 tools, 3 prompts, default-safe)."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from .diagnostics import (
     analyze_freertos_snapshot,
     analyze_linker_map,
     decode_hardfault,
+    decode_swo_trace,
     diff_elf_symbols,
     parse_hardfault_log,
     parse_int_auto,
@@ -40,8 +41,10 @@ from .protocol import (
 from .protocol.capture import CaptureSession
 from .security import (
     E_ARGUMENT,
+    E_DENIED,
     E_POLICY,
     E_RATE_LIMITED,
+    E_ROOT,
     E_TOO_LARGE,
     ApprovalAuthority,
     AuditLog,
@@ -52,7 +55,15 @@ from .security import (
     enforce_hardware_gate,
     resolve_safe_path,
 )
-from .svd import decode_register_value, list_peripherals, lookup_address, parse_svd_file, query_register
+from .svd import (
+    decode_register_value,
+    encode_register_value,
+    index_svd_workspace,
+    list_peripherals,
+    lookup_address,
+    parse_svd_file,
+    query_register,
+)
 
 
 @dataclass(frozen=True)
@@ -383,6 +394,60 @@ def _handle_can_fault_decode(args: dict[str, Any], policy: PolicySnapshot, ctx: 
     return decode_can_fault_frames(frames)
 
 
+def _handle_svd_encode_register_value(args: dict[str, Any], policy: PolicySnapshot, ctx: ServerContext) -> dict[str, Any]:
+    svd_path = _resolve_file(policy, str(args["svd_path"]), args.get("root_alias"))
+    device = parse_svd_file(svd_path)
+    field_values = args.get("field_values")
+    if not isinstance(field_values, dict) or not field_values:
+        raise SecurityError(E_ARGUMENT, "field_values must be a non-empty object mapping field names to values.")
+    base_val = parse_int_auto(args["base_value"]) if args.get("base_value") is not None else None
+    return encode_register_value(
+        device,
+        str(args["peripheral"]),
+        str(args["register"]),
+        field_values,
+        base_value=base_val,
+    )
+
+
+def _handle_svd_index_workspace(args: dict[str, Any], policy: PolicySnapshot, ctx: ServerContext) -> dict[str, Any]:
+    if not policy.roots:
+        raise SecurityError(E_DENIED, "No authorized roots are configured (default-deny).")
+    root_alias = args.get("root_alias")
+    if root_alias:
+        matched = [r for r in policy.roots if r.alias == root_alias]
+        if not matched:
+            raise SecurityError(E_ROOT, f"Unknown root alias: {root_alias!r}")
+        root = matched[0]
+    elif len(policy.roots) == 1:
+        root = policy.roots[0]
+    else:
+        raise SecurityError(E_ROOT, "Multiple roots configured; pass root_alias.")
+
+    return index_svd_workspace(
+        root,
+        subdir=args.get("subdir"),
+        vendor=args.get("vendor"),
+        cpu=args.get("cpu"),
+        peripheral=args.get("peripheral"),
+        max_file_bytes=policy.limits.max_file_bytes,
+        max_files=int(args.get("max_files", 64)),
+    )
+
+
+def _handle_decode_swo_trace(args: dict[str, Any], policy: PolicySnapshot, ctx: ServerContext) -> dict[str, Any]:
+    root_alias = args.get("root_alias")
+    trace_path = _resolve_file(policy, str(args["trace_path"]), root_alias) if args.get("trace_path") else None
+    elf_path = _resolve_file(policy, str(args["elf_path"]), root_alias) if args.get("elf_path") else None
+    return decode_swo_trace(
+        trace_path=trace_path,
+        raw_hex=args.get("raw_hex"),
+        elf_path=elf_path,
+        console_port=int(args.get("console_port", 0)),
+        max_events=int(args.get("max_events", 200)),
+    )
+
+
 # ------------------------------------------------------------------ Registry
 
 
@@ -708,6 +773,67 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
         annotations=_ro_annotations(),
         handler=_handle_can_fault_decode,
     ),
+    ToolSpec(
+        name="svd_encode_register_value",
+        description="Encode SVD bitfield values or enum names into a 32-bit register value with clear/set masks (offline, read-only).",
+        risk_tier=RiskTier.READ_ONLY,
+        verification_mode="offline_analysis",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "svd_path": {"type": "string"},
+                "peripheral": {"type": "string"},
+                "register": {"type": "string"},
+                "field_values": {"type": "object"},
+                "base_value": {"type": ["string", "integer"]},
+                "root_alias": {"type": "string"},
+            },
+            "required": ["svd_path", "peripheral", "register", "field_values"],
+            "additionalProperties": False,
+        },
+        annotations=_ro_annotations(),
+        handler=_handle_svd_encode_register_value,
+    ),
+    ToolSpec(
+        name="svd_index_workspace",
+        description="Scan an authorized workspace root for CMSIS-SVD files and filter by vendor, CPU, or peripheral.",
+        risk_tier=RiskTier.READ_ONLY,
+        verification_mode="offline_analysis",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "subdir": {"type": "string"},
+                "vendor": {"type": "string"},
+                "cpu": {"type": "string"},
+                "peripheral": {"type": "string"},
+                "max_files": {"type": "integer", "minimum": 1, "maximum": 256},
+                "root_alias": {"type": "string"},
+            },
+            "additionalProperties": False,
+        },
+        annotations=_ro_annotations(),
+        handler=_handle_svd_index_workspace,
+    ),
+    ToolSpec(
+        name="diag_decode_swo_trace",
+        description="Decode ARM CoreSight ITM/DWT SWO binary trace logs (console text, exceptions, PC hotspots with optional ELF).",
+        risk_tier=RiskTier.READ_ONLY,
+        verification_mode="offline_analysis",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "trace_path": {"type": "string"},
+                "raw_hex": {"type": "string"},
+                "elf_path": {"type": "string"},
+                "console_port": {"type": "integer", "minimum": 0, "maximum": 31},
+                "max_events": {"type": "integer", "minimum": 1, "maximum": 2000},
+                "root_alias": {"type": "string"},
+            },
+            "additionalProperties": False,
+        },
+        annotations=_ro_annotations(),
+        handler=_handle_decode_swo_trace,
+    ),
 )
 
 _TOOL_MAP = {spec.name: spec for spec in TOOL_SPECS}
@@ -736,7 +862,9 @@ def dispatch_tool_call(
         or args.get("compare_map_path")
         or args.get("base_elf_path")
         or args.get("target_elf_path")
+        or args.get("trace_path")
         or args.get("capture_path")
+        or args.get("subdir")
         or args.get("target")
         or ""
     ) or None
@@ -844,6 +972,81 @@ def create_mcp_server(ctx: ServerContext) -> Server:
             content=[types.TextContent(type="text", text=json.dumps(payload, indent=2, ensure_ascii=False))],
             structuredContent=payload,
             isError=is_error,
+        )
+
+    @server.list_prompts()
+    async def _list_prompts() -> list[types.Prompt]:
+        return [
+            types.Prompt(
+                name="triage_hardfault",
+                description="Offline Cortex-M HardFault triage workflow using ELF symbols and SVD register lookup.",
+                arguments=[
+                    types.PromptArgument(name="elf_path", description="Authorized ELF path", required=False),
+                    types.PromptArgument(name="svd_path", description="Authorized CMSIS-SVD path", required=False),
+                ],
+            ),
+            types.Prompt(
+                name="audit_memory_regression",
+                description="Compare Flash/RAM budgets and ELF symbols between two firmware revisions.",
+                arguments=[
+                    types.PromptArgument(name="base_map", description="Base .map path", required=False),
+                    types.PromptArgument(name="target_map", description="Target .map path", required=False),
+                    types.PromptArgument(name="base_elf", description="Base .elf path", required=False),
+                    types.PromptArgument(name="target_elf", description="Target .elf path", required=False),
+                ],
+            ),
+            types.Prompt(
+                name="diagnose_field_trace",
+                description="Analyze offline SWO binary traces and CAN/CAN-FD/Modbus captures without touching hardware.",
+                arguments=[
+                    types.PromptArgument(name="trace_path", description="SWO .bin trace path", required=False),
+                    types.PromptArgument(name="can_capture_path", description="CAN capture path", required=False),
+                ],
+            ),
+        ]
+
+    @server.get_prompt()
+    async def _get_prompt(name: str, arguments: dict[str, str] | None) -> types.GetPromptResult:
+        pargs = arguments or {}
+        if name == "triage_hardfault":
+            text = (
+                "Perform a strictly read-only Cortex-M HardFault triage:\n"
+                "1. Call `diag_decode_hardfault` with the crash log or hex registers "
+                f"(elf_path={pargs.get('elf_path', '<elf_path>')}, svd_path={pargs.get('svd_path', '<svd_path>')}).\n"
+                "2. If BFAR/MMFAR points to a peripheral, inspect its bitfields via `svd_query_register`.\n"
+                "3. Do NOT attempt any hardware/mutating action."
+            )
+            desc = "Read-only Cortex-M HardFault triage workflow"
+        elif name == "audit_memory_regression":
+            text = (
+                "Perform an offline Flash/RAM regression audit:\n"
+                f"1. Call `diag_analyze_linker_map` with map_path={pargs.get('base_map', '<base_map>')} "
+                f"and compare_map_path={pargs.get('target_map', '<target_map>')}.\n"
+                f"2. Call `diag_diff_elf_symbols` with base_elf_path={pargs.get('base_elf', '<base_elf>')} "
+                f"and target_elf_path={pargs.get('target_elf', '<target_elf>')}.\n"
+                "3. Summarize region utilization, largest symbol growths, and removed symbols."
+            )
+            desc = "Offline linker map and ELF symbol regression audit"
+        elif name == "diagnose_field_trace":
+            text = (
+                "Analyze offline field telemetry:\n"
+                f"1. Call `diag_decode_swo_trace` on trace_path={pargs.get('trace_path', '<trace_path>')} "
+                "to inspect ITM console text, DWT exceptions, and PC hotspots.\n"
+                f"2. Call `hil_can_fault_decode` on capture_path={pargs.get('can_capture_path', '<can_capture_path>')} "
+                "to check for EMCY, SDO aborts, ESI passive, or Bus-Off errors."
+            )
+            desc = "Offline SWO trace and CAN capture diagnosis"
+        else:
+            raise SecurityError(E_ARGUMENT, f"Unknown prompt: {name}")
+
+        return types.GetPromptResult(
+            description=desc,
+            messages=[
+                types.PromptMessage(
+                    role="user",
+                    content=types.TextContent(type="text", text=text),
+                )
+            ],
         )
 
     return server
