@@ -160,6 +160,8 @@ def _normalize_request_path(raw_path: str) -> tuple[str, bool]:
             raise SecurityError(E_DENIED, "Windows drive paths are outside POSIX authorized roots.")
         if ":" in norm_slashes:
             raise SecurityError(E_PATH, "Alternate data stream and colon paths are denied.")
+        if "\\" in norm_slashes:
+            raise SecurityError(E_PATH, "Backslash separators are denied on POSIX paths.")
 
     sep = "\\" if os.name == "nt" else "/"
     raw_parts = norm_slashes.split(sep)
