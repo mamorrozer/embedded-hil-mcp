@@ -19,7 +19,7 @@ Requires **Python 3.10+** and [`uv`](https://docs.astral.sh/uv/).
 
 ```bash
 # 1. Clone and sync dependencies
-git clone <repo-url> embedded-hil-mcp
+git clone https://github.com/mamorrozer/embedded-hil-mcp.git embedded-hil-mcp
 cd embedded-hil-mcp
 uv sync --all-groups
 
